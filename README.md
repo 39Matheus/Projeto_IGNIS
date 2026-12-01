@@ -1,2 +1,106 @@
-# Projeto_IGNIS
+# IGNIS
+
+**Integração Geoespacial para Navegação em Incêndios Simulados**
+
+Projeto acadêmico da disciplina DCA3702 — Algoritmos e Estruturas de Dados II, UFRN. Entrega prevista: **09/12/2026**.
+
+O IGNIS compara implementações próprias de Dijkstra e A* sobre uma rede de pedestres real do OpenStreetMap. O incêndio evolui em uma grade independente da rede. Cada travessia consulta todas as células e instantes atravessados, evitando recomendar um segmento que se torne inadmissível antes da saída.
+
+**Simulação didática, não previsão física ou orientação de evacuação real.** Indicadores, coeficientes e limites são hipotéticos. O destino é um ponto de chegada, não um abrigo certificado.
+
+## Executar a aplicação
+
+Requisito: Node.js 22 ou superior. Os dados de demonstração e o Leaflet já estão no repositório; não é necessário executar Python para usar a interface.
+
+```powershell
+npm ci
+npm run serve
+```
+
+Abrir http://127.0.0.1:4173. O mapa de fundo e as fontes externas usam internet; o grafo, os algoritmos, o simulador e a interface são locais. Abrir index.html diretamente via file:// não é suportado, pois a aplicação usa módulos, fetch e Web Worker.
+
+1. Calcule as rotas no cenário sem incêndio.
+2. Selecione um foco ou múltiplos focos programados.
+3. Compare distância e exposição, observando as métricas e a geometria.
+4. Use as ferramentas do mapa para trocar origem/destino, adicionar focos ou bloquear segmentos dirigidos.
+5. Reproduza ou arraste a linha do tempo. A velocidade de reprodução não altera a simulação.
+6. Exporte os resultados em JSON. Alterar o cenário invalida a rota anterior.
+
+## Módulos e validação
+
+| Ordem | Módulo | Implementação | Critério principal |
+|---|---|---|---|
+| 1 | Dados geográficos | scripts/prepare_data.py | Exportação métrica, sentidos, paralelas e dados reais válidos |
+| 2 | Grafo e algoritmos | web/core/{graph,dijkstra,astar,heap}.js | Soluções manuais e 80 referências NetworkX |
+| 3 | Simulação espacial | scripts/prepare_grid.py; web/core/fire.js | Grade independente, múltiplos focos, transições síncronas |
+| 4 | Associação espacial | scripts/associate_grid.py | Cobertura de toda a polilinha, bordas, cantos e curvas |
+| 5 | Roteamento temporal | web/core/temporal.js | Integração completa e 40 referências de expansão temporal |
+| 6 | Interface | web/app.js; web/worker.js; web/core/clock.js | Fluxo real, relógio, controles, exportação e layout móvel |
+
+O verificador interrompe na primeira falha antes de avançar ao módulo seguinte:
+
+```powershell
+uv sync --locked
+npm run check
+npm run test:browser
+```
+
+`uv` provisiona Python 3.12; instalar uv conforme https://docs.astral.sh/uv/getting-started/installation/. No Windows os testes de navegador usam Microsoft Edge instalado. No Linux, executar `npx playwright install --with-deps chromium`. Verificação completa em sequência: `node scripts/check.mjs --browser`.
+
+Testes rápidos JavaScript: `npm test`. Python: `uv run pytest -q`. O relatório de aceite fica em `artifacts/acceptance.json`; capturas de navegador são locais e ignoradas pelo Git.
+
+## Preparar ou alterar dados
+
+```powershell
+uv run python scripts/prepare_data.py
+uv run python -m scripts.prepare_grid
+uv run python -m scripts.associate_grid
+```
+
+Para reutilizar a rede adquirida sem nova consulta geográfica:
+
+```powershell
+uv run python scripts/prepare_data.py --graphml data/source/network.graphml --skip-surfaces
+uv run python -m scripts.prepare_grid
+uv run python -m scripts.associate_grid
+```
+
+A consulta complementar de superfícies tem limite de 120 s. Nesta aquisição, ela não retornou a tempo: todas as células do demonstrador ficaram **desconhecidas**, explicitamente identificadas. Edificações desenhadas pelo mapa de fundo não são automaticamente dados do simulador. Os testes controlados validam as diferentes classes de superfície. Uma aquisição posterior bem-sucedida permite rasterizar os polígonos OSM disponíveis.
+
+Resolução, Δt, horizonte, velocidade, pesos e limites estão em `config/demo.json`. Ao mudar a resolução, refaça grade e associações. Ao mudar região ou CRS, redefina também `demonstrations`, que contém posições espaciais dos focos de exemplo. Não reutilize associações de outra grade. Não há truncamento silencioso: exceder orçamento gera erro explícito.
+
+Regerar as referências independentes: `uv run python -m scripts.reference_static` e `uv run python -m scripts.reference_temporal`.
+
+## Experimentos e resultados
+
+```powershell
+npm run experiments
+uv run python -m scripts.sensitivity
+node scripts/sensitivity.mjs
+```
+
+Os relatórios JSON registram ambiente, resoluções, tempos, custos e estados. Tempos de execução são observações da máquina registrada, não garantias em outros dispositivos. Há 144 buscas comparativas em seis cenários e quatro objetivos; cada algoritmo utiliza memória de travessias nova. A ordem dos algoritmos alterna entre repetições. A análise de sensibilidade mantém o recorte e os focos espaciais, mudando separadamente Δt e célula.
+
+Ver [modelo e equações](docs/MODELO.md), [validação e resultados](docs/VALIDACAO.md) e [roteiro de apresentação](docs/APRESENTACAO.md).
+
+## Publicação no GitHub Pages
+
+O workflow `.github/workflows/pages.yml` valida os módulos e a interface antes de publicar somente `web/`, sem servidor Python.
+
+No repositório, selecionar **Settings → Pages → Source: GitHub Actions**. Depois de enviar as alterações para main, acompanhar o workflow **Validar e publicar IGNIS**. Endereço esperado: https://39matheus.github.io/Projeto_IGNIS/ — a configuração do workflow, por si só, não confirma uma publicação.
+
+## Entrega acadêmica
+
+- Integrantes e matrículas: **a preencher pela equipe**.
+- Página publicada: **pendente de envio e ativação no GitHub Pages**.
+- Vídeo de até 15 minutos: **pendente de gravação pela equipe**; roteiro preparado.
+- Repositório: https://github.com/39Matheus/Projeto_IGNIS.
+
+**Declaração de uso de IA:** ferramentas de inteligência artificial foram utilizadas para apoiar a arquitetura, a implementação, a elaboração de testes, a interface e a documentação. As garantias e limitações são documentadas e acompanhadas por verificações reproduzíveis. Cabe à equipe revisar, compreender e explicar as decisões antes da apresentação; não se declara revisão humana já realizada.
+
+## Limitações e atribuição
+
+Sem modelo térmico, fumaça, meteorologia, agentes múltiplos, congestionamento, limite acumulado de exposição ou replanejamento no meio de uma aresta. A busca é ótima no cenário discretizado dentro do horizonte configurado. Custos de distância e tempo podem divergir pelo arredondamento temporal mesmo com velocidade-base uniforme. Para exposição, A* usa h=0. Os resultados não certificam acesso ou segurança real.
+
+Dados © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Leaflet 1.9.4, licença BSD-2-Clause preservada em web/vendor/LICENSE. NetworkX serve como armazenamento e oráculo Python; Dijkstra e A* interativos são próprios. Playwright é dependência de desenvolvimento para testes de navegador. Dependências fixadas em uv.lock e package-lock.json.
 

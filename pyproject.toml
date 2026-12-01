@@ -1,0 +1,10 @@
+[project]
+name = "ignis-data"
+version = "0.1.0"
+description = "Preparação e validação independente dos dados do IGNIS"
+requires-python = ">=3.12,<3.14"
+dependencies = ["osmnx>=2.0,<3", "pytest>=8,<10"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests/python"]

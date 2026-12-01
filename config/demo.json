@@ -1,0 +1,20 @@
+{
+  "name": "Natal — recorte demonstrativo",
+  "center": [-5.795, -35.202],
+  "radius_m": 250,
+  "cell_size_m": 10,
+  "padding_m": 40,
+  "dt_s": 2,
+  "horizon_s": 600,
+  "speed_mps": 1.4,
+  "limits": {"nodes": 1000, "edges": 4000, "cells": 20000, "steps": 1200, "states": 400000, "field_values": 12000000},
+  "fire": {"spread_per_s": 0.025, "burn_s": 80, "danger_radius_m": 35, "residual": 0.15},
+  "threshold": 0.8,
+  "references": {"time": 600, "distance": 1000, "risk": 600},
+  "weights": {"time": 0.3333333333333333, "distance": 0.3333333333333333, "risk": 0.3333333333333333},
+  "demonstrations": {
+    "crs": "EPSG:32725",
+    "one": [{"x": 256145, "y": 9358775, "start": 160, "strength": 1}],
+    "multiple": [{"x": 256145, "y": 9358775, "start": 160, "strength": 1}, {"x": 256135, "y": 9358895, "start": 260, "strength": 0.8}]
+  }
+}

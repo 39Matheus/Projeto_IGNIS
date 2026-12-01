@@ -1,0 +1,22 @@
+{
+  "name": "ignis",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/js/*.test.js",
+    "serve": "node scripts/serve.mjs",
+    "check": "node scripts/check.mjs",
+    "test:browser": "playwright test",
+    "experiments": "node scripts/experiments.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}
