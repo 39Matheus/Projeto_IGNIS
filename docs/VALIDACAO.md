@@ -2,6 +2,16 @@
 
 Executada em 01/12/2026, respeitando a sequência dos módulos. `node scripts/check.mjs --browser` interrompe na primeira falha; `artifacts/acceptance.json` registra o resultado mais recente.
 
+## Ampliação municipal — 02/12/2026
+
+Os critérios sequenciais foram novamente aprovados: **18 testes Python, 36 testes JavaScript e 8 testes de navegador**. Foram adicionadas verificações de alturas e rasterização, equivalência entre autômatos denso/esparso, focos em extremos distantes de uma grade de quatro milhões de células, limite de memória explícito, edição em cascata, divisão de reversas/paralelas, associação JS/Python nas 358 geometrias do demonstrador e cobertura municipal de todas as coordenadas do limite e das vias.
+
+O fluxo de Natal carrega 27.179 nós e 78.618 arestas, simula dois focos, compara os algoritmos nos quatro objetivos e gera a visualização 3D com 13.022 feições de edificação. O navegador verifica ainda separação/visibilidade das camadas, relógio compartilhado, inserção com recálculo da rota, exclusão da origem e desfazer. A ampliação revelou e corrigiu um estouro de argumentos ao calcular velocidade máxima com dezenas de milhares de arestas; o cálculo agora usa redução linear.
+
+`artifacts/city-validation.json` registra as comparações e tempos observados. Com 4.255.370 células lógicas e 301 amostras, o exemplo produziu **175.866 registros esparsos**, em lugar de arrays densos que somariam 6.404.331.850 bytes. Isso não mede a memória total do navegador, pois Map, geometria, classes e cópias no worker possuem custos adicionais. Dijkstra e A* concordaram nos quatro objetivos; por distância, ambos retornaram 589,88 m, 432 s e exposição 18,342. As métricas diferem das tabelas abaixo porque a aquisição municipal incorpora classes reais de superfície e uma rede mais ampla.
+
+Ver [camadas e cidade](CAMADAS_E_CIDADE.md) para regras de cobertura, limites e estimativas de altura. Os experimentos abaixo permanecem como resultados do demonstrador original.
+
 ## Critérios atendidos
 
 - Dados: 133 nós, 358 arestas dirigidas, uma componente fraca; geometrias e arestas paralelas preservadas, comprimentos métricos conferidos e exportação GeoJSON coerente.
@@ -44,4 +54,4 @@ Nesse caso, a sequência de arestas permaneceu igual. Isso sustenta usar 10 m / 
 
 ## Pendências da entrega acadêmica
 
-Publicação remota ainda depende do envio dos arquivos e da ativação do GitHub Pages. Preencher integrantes/matrículas, gravar vídeo e registrar o endereço efetivamente publicado. A consulta complementar de superfícies OSM não concluiu; o demonstrador identifica suas células como desconhecidas. Esses limites não invalidam os testes de propagação em diferentes superfícies nos cenários controlados.
+Publicação remota ainda depende do envio dos arquivos e da ativação do GitHub Pages. Preencher integrantes/matrículas, gravar vídeo e registrar o endereço efetivamente publicado. A consulta municipal de superfícies foi concluída; o demonstrador original conserva as células desconhecidas para comparabilidade. Cobertura cartográfica e alturas OSM permanecem parciais, com valores ausentes explicitamente identificados.

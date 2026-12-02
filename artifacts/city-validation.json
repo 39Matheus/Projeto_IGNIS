@@ -1,0 +1,103 @@
+{
+  "generatedAt": "2026-12-02T14:09:59.784Z",
+  "node": "v26.13.1",
+  "logicalCells": 4255370,
+  "steps": 300,
+  "storedValues": 175866,
+  "denseEquivalentBytes": 6404331850,
+  "simulationMs": 89.48310000000001,
+  "comparisons": [
+    {
+      "criterion": "distance",
+      "results": [
+        {
+          "algorithm": "dijkstra",
+          "cost": 589.8784855631301,
+          "distance": 589.8784855631301,
+          "time": 432,
+          "risk": 18.34191424768584,
+          "expanded": 827,
+          "totalMs": 52.960699999999974
+        },
+        {
+          "algorithm": "astar",
+          "cost": 589.8784855631301,
+          "distance": 589.8784855631301,
+          "time": 432,
+          "risk": 18.34191424768584,
+          "expanded": 141,
+          "totalMs": 25.78019999999998
+        }
+      ]
+    },
+    {
+      "criterion": "time",
+      "results": [
+        {
+          "algorithm": "dijkstra",
+          "cost": 432,
+          "distance": 589.8784855631301,
+          "time": 432,
+          "risk": 18.34191424768584,
+          "expanded": 697,
+          "totalMs": 30.18119999999999
+        },
+        {
+          "algorithm": "astar",
+          "cost": 432,
+          "distance": 589.8784855631301,
+          "time": 432,
+          "risk": 18.34191424768584,
+          "expanded": 149,
+          "totalMs": 25.77380000000005
+        }
+      ]
+    },
+    {
+      "criterion": "risk",
+      "results": [
+        {
+          "algorithm": "dijkstra",
+          "cost": 18.34191424768584,
+          "distance": 605.8502767726031,
+          "time": 446,
+          "risk": 18.34191424768584,
+          "expanded": 485,
+          "totalMs": 30.801800000000014
+        },
+        {
+          "algorithm": "astar",
+          "cost": 18.34191424768584,
+          "distance": 605.8502767726031,
+          "time": 446,
+          "risk": 18.34191424768584,
+          "expanded": 485,
+          "totalMs": 26.080499999999972
+        }
+      ]
+    },
+    {
+      "criterion": "combined",
+      "results": [
+        {
+          "algorithm": "dijkstra",
+          "cost": 0.44681611421420214,
+          "distance": 589.8784855631301,
+          "time": 432,
+          "risk": 18.34191424768584,
+          "expanded": 730,
+          "totalMs": 32.612599999999986
+        },
+        {
+          "algorithm": "astar",
+          "cost": 0.44681611421420214,
+          "distance": 589.8784855631301,
+          "time": 432,
+          "risk": 18.34191424768584,
+          "expanded": 144,
+          "totalMs": 27.508000000000038
+        }
+      ]
+    }
+  ]
+}

@@ -1,18 +1,20 @@
 /** Autômato espacial puro: este módulo não importa ou recebe o grafo viário. */
+import {gridClass} from './grid.js';
 export const SURFACE_FACTORS = [0.65, 1, 0.45, 0.12, 0];
 export function validateSimulation(grid, cfg) {
   const n=grid.rows*grid.cols, steps=cfg.horizon_s/cfg.dt_s;
   for(const name of ['cells','steps','field_values']) if(!Number.isInteger(cfg.limits[name])||cfg.limits[name]<1)throw new Error('Limite de recursos inválido');
-  if (!Number.isInteger(grid.rows)||!Number.isInteger(grid.cols)||grid.rows<=0||grid.cols<=0||!(grid.cellSize>0)||!Number.isFinite(grid.cellSize)||grid.classes.length!==n) throw new Error('Grade inválida');
+  if (!Number.isInteger(grid.rows)||!Number.isInteger(grid.cols)||grid.rows<=0||grid.cols<=0||!(grid.cellSize>0)||!Number.isFinite(grid.cellSize)||(grid.storage!=='sparse'&&grid.classes?.length!==n)) throw new Error('Grade inválida');
   if (!Number.isFinite(cfg.dt_s)||cfg.dt_s<=0||!Number.isInteger(steps)||steps<1) throw new Error('Horizonte deve ser múltiplo positivo de Δt');
-  if (n>cfg.limits.cells || steps>cfg.limits.steps || n*(steps+1)>cfg.limits.field_values) throw new Error('Limite configurável da simulação excedido');
-  for(const value of grid.classes) if(!Number.isInteger(value)||value<0||value>=SURFACE_FACTORS.length) throw new Error('Classe de superfície inválida');
+  if (n>cfg.limits.cells || steps>cfg.limits.steps || (grid.storage!=='sparse'&&n*(steps+1)>cfg.limits.field_values)) throw new Error('Limite configurável da simulação excedido');
+  for(const value of grid.classes??Object.values(grid.classOverrides??{})) if(!Number.isInteger(value)||value<0||value>=SURFACE_FACTORS.length) throw new Error('Classe de superfície inválida');
   const f=cfg.fire;
   if (![f.spread_per_s,f.burn_s,f.danger_radius_m,f.residual].every(Number.isFinite)||f.spread_per_s<0||f.burn_s<=0||f.danger_radius_m<0||f.residual<0||f.residual>1) throw new Error('Parâmetros de incêndio inválidos');
   return {n,steps};
 }
 
 export function simulate(grid, cfg, foci=[]) {
+  if(grid.storage==='sparse')return simulateSparse(grid,cfg,foci);
   const {n,steps}=validateSimulation(grid,cfg), dt=cfg.dt_s;
   const events=new Map();
   for(const f of foci) {
@@ -74,5 +76,64 @@ export function simulate(grid, cfg, foci=[]) {
 export function sampleField(field,cell,time) {
   if(!Number.isInteger(cell)||cell<0||cell>=field.n||!Number.isFinite(time)||time<0||time>field.horizon) throw new Error('Consulta fora do campo espaço-temporal');
   const k=Math.min(field.steps,Math.floor(time/field.dt));
+  if(field.storage==='sparse')return {state:field.frames[k].states.get(cell)??0,hazard:field.frames[k].hazard.get(cell)??0};
   return {state:field.states[k*field.n+cell],hazard:field.hazard[k*field.n+cell]};
+}
+
+export function affectedCells(field,k){
+ if(field.storage==='sparse')return field.frames[k].hazard.keys();
+ const cells=[];for(let c=0;c<field.n;c++)if(field.hazard[k*field.n+c]||field.states[k*field.n+c])cells.push(c);return cells;
+}
+
+/** Mesmas regras do autômato denso, mas apenas a fronteira influenciada é visitada. */
+export function simulateSparse(grid,cfg,foci=[]){
+ const {n,steps}=validateSimulation({...grid,storage:'sparse'},cfg),dt=cfg.dt_s,events=new Map();
+ for(const f of foci){
+  const strength=f.strength??1,burn=f.burn_s??cfg.fire.burn_s;
+  if(!Number.isInteger(f.cell)||f.cell<0||f.cell>=n||!Number.isFinite(f.start)||f.start<0||f.start>cfg.horizon_s||!Number.isFinite(strength)||strength<=0||strength>1||!Number.isFinite(burn)||burn<=0)throw new Error('Foco inválido');
+  const k=Math.ceil(f.start/dt);if(!events.has(k))events.set(k,[]);events.get(k).push({...f,strength,burn});
+ }
+ const states=new Map(),heat=new Map(),burning=new Map(),frames=[];
+ const reach=Math.ceil(cfg.fire.danger_radius_m/grid.cellSize),kernel=[];
+ for(let dr=-Math.min(reach,grid.rows-1);dr<=Math.min(reach,grid.rows-1);dr++)for(let dc=-Math.min(reach,grid.cols-1);dc<=Math.min(reach,grid.cols-1);dc++){
+  const d=Math.hypot(dr,dc)*grid.cellSize;
+  if(d<=cfg.fire.danger_radius_m)kernel.push([dr,dc,d===0?1:Math.max(0,1-d/cfg.fire.danger_radius_m)]);
+ }
+ const neighbor=(cell,dr,dc)=>{
+  const r=Math.floor(cell/grid.cols)+dr,c=cell%grid.cols+dc;
+  return r>=0&&c>=0&&r<grid.rows&&c<grid.cols?r*grid.cols+c:null;
+ };
+ let stored=0;
+ for(let k=0;k<=steps;k++){
+  for(const [cell,b] of burning)if(k>=b.end){burning.delete(cell);states.set(cell,2);}
+  for(const f of events.get(k)??[]){const previous=burning.get(f.cell);burning.set(f.cell,{end:Math.max(previous?.end??0,k+Math.ceil(f.burn/dt)),strength:Math.max(previous?.strength??0,f.strength)});states.set(f.cell,1);}
+  const hazard=new Map();
+  for(const [cell,s] of states)if(s===2)hazard.set(cell,Math.fround(cfg.fire.residual));
+  // Ordem crescente reproduz a ordem numérica da implementação densa.
+  const active=[...burning.keys()].sort((a,b)=>a-b);
+  for(const cell of active)for(const [dr,dc,falloff] of kernel){
+   const j=neighbor(cell,dr,dc);if(j===null)continue;
+   const value=Math.fround(1-(1-(hazard.get(j)??0))*(1-falloff*burning.get(cell).strength));
+   if(value>0||states.has(j))hazard.set(j,value);
+  }
+  stored+=states.size+hazard.size;
+  if(stored>cfg.limits.field_values)throw new Error('Limite de registros espaço-temporais excedido; simulação interrompida sem truncamento');
+  frames.push({states:new Map(states),hazard});
+  if(k===steps)break;
+  const frontier=new Set();
+  for(const cell of active)for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+   if(!dr&&!dc)continue;const j=neighbor(cell,dr,dc);if(j!==null&&!states.has(j))frontier.add(j);
+  }
+  const ignitions=[];
+  for(const cell of frontier){
+   let influence=0;
+   for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+    if(!dr&&!dc)continue;const j=neighbor(cell,dr,dc),b=burning.get(j);if(b)influence+=(1/Math.hypot(dr,dc))*b.strength;
+   }
+   const value=(heat.get(cell)??0)+dt*cfg.fire.spread_per_s*SURFACE_FACTORS[gridClass(grid,cell)]*influence;
+   heat.set(cell,value);if(value>=1)ignitions.push(cell);
+  }
+  for(const cell of ignitions){states.set(cell,1);burning.set(cell,{end:k+1+Math.ceil(cfg.fire.burn_s/dt),strength:1});}
+ }
+ return {storage:'sparse',frames,n,steps,dt,horizon:cfg.horizon_s,storedValues:stored};
 }

@@ -32,13 +32,13 @@ Com d euclidiana no mesmo CRS dos comprimentos, as heurísticas são d, d/u_max,
 
 ## 5. Resolução e orçamento
 
-Todos os limites e parâmetros estão em config/demo.json. Valores iniciais: célula 10 m, dt 2 s e horizonte 600 s. Esses valores são hipóteses de demonstração, não calibração física. Uma célula deve ser pequena o bastante para separar corredores relevantes, mas não cria precisão inexistente nos dados OSM.
+Limites e parâmetros estão em config/demo.json e config/city.json. Valores iniciais: célula 10 m, dt 2 s e horizonte 600 s. A grade municipal cobre todo o limite de Natal e mantém células implícitas e histórico esparso, conforme [camadas e cidade](CAMADAS_E_CIDADE.md). Esses valores são hipóteses de demonstração, não calibração física. Uma célula deve ser pequena o bastante para separar corredores relevantes, mas não cria precisão inexistente nos dados OSM.
 
-Reduzir o lado da célula pela metade quadruplica aproximadamente o número de células; reduzir dt pela metade duplica o número de instantes e o limite de estados temporais. Armazenar o campo custa O(células * passos); a expansão temporal custa no pior caso O(nós * passos) em estados e O(arestas * passos) em transições. A avaliação espacial é proporcional aos cruzamentos efetivamente atravessados, e não ao número de pontos arbitrariamente amostrados.
+Reduzir o lado da célula pela metade quadruplica aproximadamente o número de células; reduzir dt pela metade duplica o número de instantes e o espaço potencial de estados temporais, sem aumentar automaticamente os limites configurados. Armazenar o campo denso custa O(células * passos). No municipal esparso, o histórico custa O(soma_k(células com estado alterado ou perigo em k)), mais as classes e a fronteira de propagação; no pior caso volta ao custo denso. A expansão temporal custa no pior caso O(nós * passos) em estados e O(arestas * passos) em transições. A avaliação espacial é proporcional aos cruzamentos efetivamente atravessados, e não ao número de pontos arbitrariamente amostrados.
 
 Para escolher resolução: executar cenário-base; repetir dt 2 -> 1 s e célula 10 -> 5 m separadamente; medir custo, exposição, admissibilidade, rota, tempo e memória. Alterar resolução espacial também altera um autômato de vizinhança local: não declarar convergência física. Documentar mudanças como sensibilidade do modelo. O erro de duração pelo arredondamento é menor que n*dt numa rota de n arestas; não implica erro de exposição limitado na mesma proporção.
 
-Limites de nós, arestas, células, passos, valores de campo e estados são configuráveis. Ultrapassá-los produz erro explícito ou busca interrompida, nunca truncamento silencioso ou alegação de ausência de rota. Reduzir primeiro a área/horizonte; não remover verificações de travessia para acelerar.
+Limites de nós, arestas, células, passos, valores de campo e estados são configuráveis. Ultrapassá-los produz erro explícito ou busca interrompida, nunca truncamento silencioso ou alegação de ausência de rota. Na cobertura municipal, ajustar horizonte, resolução ou orçamento explicitamente; não recortar a área de simulação nem remover verificações de travessia para acelerar.
 
 ## 6. Escopo e entrega
 

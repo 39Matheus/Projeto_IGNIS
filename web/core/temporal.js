@@ -2,6 +2,7 @@ import {sampleField} from './fire.js';
 import {indexGraph, objective, spatialHeuristic} from './graph.js';
 import {dijkstra} from './dijkstra.js';
 import {astar} from './astar.js';
+import {associateLine,cellsAt} from './spatial.js';
 
 export function condition(field,cells,time,threshold) {
   let hazard=0,burning=false;
@@ -58,16 +59,18 @@ export function temporalProblem(data,grid,associations,field,cfg,query) {
   if(!graph.nodes.has(origin)||!graph.nodes.has(destination)||!Number.isInteger(departureK)||departureK<0||departureK>field.steps) throw new Error('Consulta temporal inválida');
   if(!(cfg.speed_mps>0)||!Number.isFinite(cfg.speed_mps)||!Number.isFinite(cfg.threshold)||cfg.threshold<0||cfg.threshold>1||!Number.isInteger(cfg.limits.states)||cfg.limits.states<1) throw new Error('Configuração de busca inválida');
   const cost=objective(criterion,cfg.references,cfg.weights);
-  const maxSpeed=Math.max(cfg.speed_mps,...data.edges.map(e=>cfg.speed_mps*e.speedFactor));
+  const maxSpeed=data.edges.reduce((maximum,e)=>Math.max(maximum,cfg.speed_mps*e.speedFactor),cfg.speed_mps);
   const heuristic=spatialHeuristic(graph,destination,criterion,maxSpeed,cfg.references,cfg.weights);
-  const blocked=new Set(query.blockedEdges??[]), cache=new Map();
+  const blocked=new Set(query.blockedEdges??[]), cache=new Map(),spatialCache=new Map();
   const evaluate=(edge,k)=>{
     const key=encodeState(edge.id,k);
-    if(!cache.has(key)) cache.set(key,evaluateTraversal(edge,associations.edges[edge.id],field,k,{speed:cfg.speed_mps,threshold:cfg.threshold,blocked:blocked.has(edge.id)}));
+    if(!spatialCache.has(edge.id))spatialCache.set(edge.id,associations.edges[edge.id]??associateLine(edge.xy,grid));
+    if(!cache.has(key)) cache.set(key,evaluateTraversal(edge,spatialCache.get(edge.id),field,k,{speed:cfg.speed_mps,threshold:cfg.threshold,blocked:blocked.has(edge.id)}));
     return cache.get(key);
   };
   const start=encodeState(origin,departureK);
-  const startValid=condition(field,associations.nodes[origin],departureK*field.dt,cfg.threshold).admissible;
+  const startNode=graph.nodes.get(origin);
+  const startValid=condition(field,associations.nodes[origin]??cellsAt([startNode.x,startNode.y],grid),departureK*field.dt,cfg.threshold).admissible;
   return {start,startValid,graph,evaluate,cache,
     maxStates:cfg.limits.states,
     isGoal:s=>decodeState(s).id===destination,

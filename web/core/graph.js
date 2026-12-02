@@ -48,7 +48,7 @@ export function staticProblem(data, { origin, destination, criterion = 'distance
   references = { time: 600, distance: 1000, risk: 600 }, weights = { time: 1/3, distance: 1/3, risk: 1/3 } }) {
   const graph = indexGraph(data), cost = objective(criterion, references, weights);
   if (!graph.nodes.has(origin) || !graph.nodes.has(destination) || !(speed > 0) || !Number.isFinite(speed)) throw new Error('Origem/destino/velocidade inválidos');
-  const speedMax = Math.max(...data.edges.map(e => speed * e.speedFactor), speed);
+  const speedMax = data.edges.reduce((maximum,e)=>Math.max(maximum,speed*e.speedFactor),speed);
   return { start: origin, isGoal: s => s === destination,
     heuristic: spatialHeuristic(graph, destination, criterion, speedMax, references, weights),
     successors: (id) => graph.outgoing.get(id).filter(e => e.accessible !== false && !e.blocked).map(e => {

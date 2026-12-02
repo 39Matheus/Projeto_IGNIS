@@ -10,7 +10,7 @@ O IGNIS compara implementações próprias de Dijkstra e A* sobre uma rede de pe
 
 ## Executar a aplicação
 
-Requisito: Node.js 22 ou superior. Os dados de demonstração e o Leaflet já estão no repositório; não é necessário executar Python para usar a interface.
+Requisito: Node.js 22 ou superior. Os dados preparados e as bibliotecas visuais já estão no repositório; não é necessário executar Python para usar a interface.
 
 ```powershell
 npm ci
@@ -25,6 +25,10 @@ Abrir http://127.0.0.1:4173. O mapa de fundo e as fontes externas usam internet;
 4. Use as ferramentas do mapa para trocar origem/destino, adicionar focos ou bloquear segmentos dirigidos.
 5. Reproduza ou arraste a linha do tempo. A velocidade de reprodução não altera a simulação.
 6. Exporte os resultados em JSON. Alterar o cenário invalida a rota anterior.
+
+Para a cobertura municipal, selecione **Natal inteira · grade municipal**: 27.179 nós, 78.618 arestas e 4.255.370 células de 10 m. O histórico do incêndio é esparso, sem restringir a simulação a um recorte local. **Camadas 3D** mostra separadamente uso do solo, 13.022 feições de edificações, grade, rede, combustão, perigo e rota. Alturas estimadas ou ausentes são identificadas. O editor adiciona/divide/conecta nós e remove todas as arestas incidentes ao excluir um nó, preservando os vizinhos.
+
+Ver [tratamento OSM, grade municipal, 3D e edição](docs/CAMADAS_E_CIDADE.md) para regras, limites, procedência das alturas e comandos de aquisição.
 
 ## Módulos e validação
 
@@ -65,7 +69,9 @@ uv run python -m scripts.prepare_grid
 uv run python -m scripts.associate_grid
 ```
 
-A consulta complementar de superfícies tem limite de 120 s. Nesta aquisição, ela não retornou a tempo: todas as células do demonstrador ficaram **desconhecidas**, explicitamente identificadas. Edificações desenhadas pelo mapa de fundo não são automaticamente dados do simulador. Os testes controlados validam as diferentes classes de superfície. Uma aquisição posterior bem-sucedida permite rasterizar os polígonos OSM disponíveis.
+A consulta inicial de superfícies do demonstrador não retornou a tempo: suas células continuam **desconhecidas** para preservar os experimentos anteriores. A aquisição municipal posterior foi concluída e classifica 930.258 células por polígonos OSM; as demais permanecem desconhecidas. Edificações desenhadas pelo mapa de fundo não são automaticamente dados do simulador. Os dois conjuntos são identificados na interface.
+
+Aquisição e preparação municipais: `uv run python -m scripts.acquire_city` e `uv run python -m scripts.prepare_city_layers`. A configuração é `config/city.json`; associações viárias são geradas sob demanda no navegador. XML de origem está em `data/source/natal-*.osm`, e os dados publicados em `web/data/city/`.
 
 Resolução, Δt, horizonte, velocidade, pesos e limites estão em `config/demo.json`. Ao mudar a resolução, refaça grade e associações. Ao mudar região ou CRS, redefina também `demonstrations`, que contém posições espaciais dos focos de exemplo. Não reutilize associações de outra grade. Não há truncamento silencioso: exceder orçamento gera erro explícito.
 
@@ -102,5 +108,5 @@ No repositório, selecionar **Settings → Pages → Source: GitHub Actions**. D
 
 Sem modelo térmico, fumaça, meteorologia, agentes múltiplos, congestionamento, limite acumulado de exposição ou replanejamento no meio de uma aresta. A busca é ótima no cenário discretizado dentro do horizonte configurado. Custos de distância e tempo podem divergir pelo arredondamento temporal mesmo com velocidade-base uniforme. Para exposição, A* usa h=0. Os resultados não certificam acesso ou segurança real.
 
-Dados © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Leaflet 1.9.4, licença BSD-2-Clause preservada em web/vendor/LICENSE. NetworkX serve como armazenamento e oráculo Python; Dijkstra e A* interativos são próprios. Playwright é dependência de desenvolvimento para testes de navegador. Dependências fixadas em uv.lock e package-lock.json.
+Dados © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Leaflet 1.9.4, licença BSD-2-Clause preservada em web/vendor/LICENSE. Three.js 0.187.0 (MIT) desenha o 3D; Proj4js 2.23.0 (MIT) converte coordenadas para apresentação. Licenças preservadas em web/vendor/three/LICENSE e web/vendor/proj4-LICENSE.md. NetworkX serve como armazenamento e oráculo Python; Dijkstra e A* interativos são próprios. Playwright é dependência de desenvolvimento para testes de navegador. Dependências fixadas em uv.lock e package-lock.json.
 

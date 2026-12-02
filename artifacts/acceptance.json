@@ -1,45 +1,50 @@
 {
-  "generatedAt": "2026-12-01T17:19:17.691Z",
+  "generatedAt": "2026-12-02T14:04:23.558Z",
   "gates": [
     {
-      "module": "1. Dados geográficos",
+      "module": "1. Dados geográficos e camadas municipais",
       "passed": true,
-      "durationMs": 1086.854
+      "durationMs": 2096.5998
     },
     {
       "module": "2. Grafo e algoritmos",
       "passed": true,
-      "durationMs": 77.9704999999999
+      "durationMs": 76.79489999999987
     },
     {
       "module": "3. Grade espacial",
       "passed": true,
-      "durationMs": 850.9329
+      "durationMs": 834.1019000000001
     },
     {
-      "module": "3. Simulação espacial",
+      "module": "3. Simulação espacial densa e esparsa",
       "passed": true,
-      "durationMs": 75.07079999999996
+      "durationMs": 86.89980000000014
     },
     {
       "module": "4. Associação espacial",
       "passed": true,
-      "durationMs": 841.7723999999998
+      "durationMs": 823.9726999999998
+    },
+    {
+      "module": "4. Associação sob demanda e edição em cascata",
+      "passed": true,
+      "durationMs": 81.05740000000014
     },
     {
       "module": "5. Roteamento temporal",
       "passed": true,
-      "durationMs": 85.86650000000009
+      "durationMs": 82.86439999999993
     },
     {
-      "module": "6. Relógio e integração real",
+      "module": "6. Relógio e integração real e municipal",
       "passed": true,
-      "durationMs": 391.83010000000013
+      "durationMs": 591.3182999999999
     },
     {
       "module": "6. Interface no navegador",
       "passed": true,
-      "durationMs": 7379.157300000001
+      "durationMs": 16422.0464
     }
   ]
 }

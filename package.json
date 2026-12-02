@@ -14,7 +14,9 @@
     "node": ">=22"
   },
   "dependencies": {
-    "leaflet": "1.9.4"
+    "leaflet": "1.9.4",
+    "proj4": "2.23.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1"
