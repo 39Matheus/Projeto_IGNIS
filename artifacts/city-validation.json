@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-02T14:09:59.784Z",
+  "generatedAt": "2026-12-04T12:35:16.695Z",
   "node": "v26.13.1",
   "logicalCells": 4255370,
   "steps": 300,
   "storedValues": 175866,
   "denseEquivalentBytes": 6404331850,
-  "simulationMs": 89.48310000000001,
+  "simulationMs": 90.4907,
   "comparisons": [
     {
       "criterion": "distance",
@@ -17,7 +17,7 @@
           "time": 432,
           "risk": 18.34191424768584,
           "expanded": 827,
-          "totalMs": 52.960699999999974
+          "totalMs": 61.690399999999954
         },
         {
           "algorithm": "astar",
@@ -26,7 +26,7 @@
           "time": 432,
           "risk": 18.34191424768584,
           "expanded": 141,
-          "totalMs": 25.78019999999998
+          "totalMs": 27.528099999999995
         }
       ]
     },
@@ -40,7 +40,7 @@
           "time": 432,
           "risk": 18.34191424768584,
           "expanded": 697,
-          "totalMs": 30.18119999999999
+          "totalMs": 27.696799999999996
         },
         {
           "algorithm": "astar",
@@ -49,7 +49,7 @@
           "time": 432,
           "risk": 18.34191424768584,
           "expanded": 149,
-          "totalMs": 25.77380000000005
+          "totalMs": 25.397800000000018
         }
       ]
     },
@@ -63,7 +63,7 @@
           "time": 446,
           "risk": 18.34191424768584,
           "expanded": 485,
-          "totalMs": 30.801800000000014
+          "totalMs": 31.739800000000002
         },
         {
           "algorithm": "astar",
@@ -72,7 +72,7 @@
           "time": 446,
           "risk": 18.34191424768584,
           "expanded": 485,
-          "totalMs": 26.080499999999972
+          "totalMs": 26.610900000000015
         }
       ]
     },
@@ -86,7 +86,7 @@
           "time": 432,
           "risk": 18.34191424768584,
           "expanded": 730,
-          "totalMs": 32.612599999999986
+          "totalMs": 27.185400000000016
         },
         {
           "algorithm": "astar",
@@ -95,7 +95,7 @@
           "time": 432,
           "risk": 18.34191424768584,
           "expanded": 144,
-          "totalMs": 27.508000000000038
+          "totalMs": 21.757599999999968
         }
       ]
     }

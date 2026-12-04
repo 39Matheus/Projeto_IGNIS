@@ -45,7 +45,7 @@ test('custo de exposição e parâmetros inválidos não produzem rota silencios
  await expect(page.locator('#result-note')).toContainText('h = 0');
  const rows=page.locator('#results-body tr');
  expect(await rows.nth(0).locator('td').nth(5).textContent()).toBe(await rows.nth(1).locator('td').nth(5).textContent());
- await page.locator('summary').click();await page.locator('#horizon').fill('601');
+ await page.locator('.sidebar summary').click();await page.locator('#horizon').fill('601');
  await page.getByRole('button',{name:'Aplicar parâmetros'}).click();
  await expect(page.locator('#status')).toContainText('Horizonte deve ser múltiplo');
  await expect(page.getByRole('button',{name:'Reproduzir',exact:true})).toBeDisabled();

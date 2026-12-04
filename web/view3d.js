@@ -22,6 +22,7 @@ export class LayerViewer {
   this.dynamicCombustion=new THREE.Group();this.groups.combustion.add(this.dynamicCombustion);
   this.dynamicHazard=new THREE.Group();this.groups.hazard.add(this.dynamicHazard);
   this.pathGroup=new THREE.Group();this.focusGroup=new THREE.Group();this.groups.route.add(this.pathGroup,this.focusGroup);
+  this.navigationGroup=new THREE.Group();this.groups.route.add(this.navigationGroup);
   this.agent=new THREE.Mesh(new THREE.SphereGeometry(4,12,8),new THREE.MeshStandardMaterial({color:0x145bb1}));this.agent.visible=false;this.groups.route.add(this.agent);
   this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();
   let down=null;this.renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
@@ -159,6 +160,19 @@ export class LayerViewer {
    const points=[];for(const e of this.data.edges)if(blocked.has(e.id))for(let i=1;i<e.xy.length;i++)points.push(...this.xy(e.xy[i-1],2),...this.xy(e.xy[i],2));
    this.blockedLine=this.lines(points,0xc4392a);this.groups.roads.add(this.blockedLine);this.lastBlocked=blockKey;
   }
+ }
+ setNavigation(overlays,agents){
+  clear(this.navigationGroup);
+  this.container.dataset.navigationLines=overlays.reduce((sum,overlay)=>sum+overlay.lines.length,0);
+  overlays.forEach((overlay,index)=>{
+   const points=[];for(const line of overlay.lines)for(let i=1;i<line.length;i++)points.push(...this.xy(line[i-1],5+index*.15),...this.xy(line[i],5+index*.15));
+   if(!points.length)return;
+   const mesh=this.lines(points,overlay.color);
+   if(overlay.dash){mesh.material.dispose();mesh.material=new THREE.LineDashedMaterial({color:overlay.color,dashSize:overlay.kind==='initial'?5:1,gapSize:4});mesh.computeLineDistances();}
+   if(overlay.kind==='touched'){mesh.material.transparent=true;mesh.material.opacity=.4;}
+   this.navigationGroup.add(mesh);
+  });
+  for(const agent of agents){const marker=new THREE.Mesh(new THREE.SphereGeometry(4,10,8),new THREE.MeshStandardMaterial({color:agent.color}));marker.position.set(...this.xy(agent.point,7));this.navigationGroup.add(marker);}
  }
  pick(event){
   const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(this.pointer,this.camera);

@@ -9,6 +9,8 @@ const gates=[
  ['4. Associação espacial','uv',['run','pytest','tests/python/test_association.py','-q']],
  ['4. Associação sob demanda e edição em cascata','node',['--test','tests/js/editor.test.js']],
  ['5. Roteamento temporal','node',['--test','tests/js/temporal.test.js']],
+ ['5. Navegação reativa e causalidade','node',['--test','tests/js/reactive.test.js']],
+ ['5. Conectividade Norte–Sul e busca municipal','node',['--test','tests/js/reactive-city.test.js']],
  ['6. Relógio e integração real e municipal','node',['--test','tests/js/clock.test.js','tests/js/integration.test.js','tests/js/city.test.js']]
 ];
 if(process.argv.includes('--browser'))gates.push(['6. Interface no navegador','node',['node_modules/@playwright/test/cli.js','test']]);

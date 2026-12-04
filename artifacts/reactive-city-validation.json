@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-04T12:35:16.091Z",
+  "query": {
+    "origin": "2057748230",
+    "destination": "526591631",
+    "criterion": "distance"
+  },
+  "blockedEdges": 56,
+  "results": [
+    {
+      "status": "ok",
+      "cost": 10629.83618054999,
+      "distance": 10629.83618054999,
+      "time": 7766,
+      "risk": 0,
+      "expanded": 11595,
+      "discovered": 11731,
+      "executionMs": 273.59250000000003,
+      "algorithm": "dijkstra",
+      "touched": 34138
+    },
+    {
+      "status": "ok",
+      "cost": 10629.83618054999,
+      "distance": 10629.83618054999,
+      "time": 7766,
+      "risk": 0,
+      "expanded": 2989,
+      "discovered": 3219,
+      "executionMs": 82.89030000000002,
+      "algorithm": "astar",
+      "touched": 8866
+    }
+  ]
+}

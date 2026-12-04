@@ -37,7 +37,7 @@ test('editor divide arestas, desfaz e remove origem em cascata',async({page})=>{
 test('Natal inteira carrega grade municipal e mantém simulação esparsa',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.locator('#dataset').selectOption('city');await expect(page.locator('#status')).toContainText('Cenário pronto',{timeout:90000});
- await expect(page.locator('#network-stats')).toContainText('27.179');await expect(page.locator('#grid-info')).toContainText('4.255.370');
+ await expect(page.locator('#network-stats')).toContainText('27.301');await expect(page.locator('#grid-info')).toContainText('4.255.370');
  await expect(page.locator('#grid-info')).toContainText('esparso');
  await page.locator('#scenario').selectOption('multiple');await expect(page.locator('#status')).toContainText('2 foco(s)',{timeout:90000});
  await page.locator('#calculate').click();await expect(page.locator('#results-body tr')).toHaveCount(2,{timeout:90000});

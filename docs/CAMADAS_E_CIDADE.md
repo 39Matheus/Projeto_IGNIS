@@ -2,13 +2,15 @@
 
 Implementação e validação: 02/12/2026. Selecionar **Natal inteira · grade municipal** na interface. O demonstrador compacto continua disponível para reproduzir os experimentos anteriores.
 
+**Atualização de 04/12:** a rede foi corrigida para incluir vias `trunk` pedestres omitidas, incluindo Igapó. A interface agora usa [navegação reativa](NAVEGACAO_REATIVA.md), histórico esparso nos dois conjuntos, recálculos durante a travessia e limites de busca ajustáveis. As descrições abaixo de planejamento futuro `(v,k)` e reinício após toda edição referem-se à versão anterior; bloqueios manuais e novos focos durante o percurso agora preservam o passado.
+
 ## Duas estruturas independentes
 
 O OpenStreetMap fornece dados vetoriais: limite municipal, geometrias das vias, edificações e polígonos de uso do solo. As imagens do mapa de fundo são apenas apresentação: um prédio desenhado no mapa não é automaticamente uma célula classificada nem um obstáculo do grafo.
 
 O pipeline municipal consulta o limite OSM de Natal (relação 301091), adquire vias por Overpass e importa o XML com OSMnx. Filtra vias incompatíveis com caminhada e restrições explícitas de acesso, mantém componentes desconectadas e simplifica sequências de nós sem perder a polilinha. A rede pedestre é bidirecional nesta versão; não modela todas as restrições pedestres condicionais do OSM. Cruzamentos geométricos não criam conexões automaticamente. Os comprimentos são calculados em metros no CRS EPSG:32725.
 
-O conjunto adquirido contém **27.179 nós e 78.618 arestas direcionadas**. Uma via em dois sentidos normalmente aparece como duas arestas; não são 78.618 ruas diferentes. A rede cobre os dados disponíveis no OSM, não garante um inventário completo das passagens existentes fisicamente.
+O conjunto adquirido contém **27.301 nós e 79.500 arestas direcionadas**. Uma via em dois sentidos normalmente aparece como duas arestas; não são 79.500 ruas diferentes. A rede cobre os dados disponíveis no OSM, não garante um inventário completo das passagens existentes fisicamente.
 
 A grade é gerada pelo projeto e não vem do OSM. Ela cobre o retângulo que contém **todo o limite municipal**, todas as geometrias viárias exportadas e uma margem de 40 m. Portanto, também inclui áreas externas ao município. São **2.590 linhas × 1.643 colunas = 4.255.370 células de 10 × 10 m**. Não há recorte ativo em torno da rota ou dos focos. O fogo pode nascer e propagar-se em qualquer célula desse domínio, independentemente de haver uma rua ali.
 

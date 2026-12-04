@@ -1,50 +1,60 @@
 {
-  "generatedAt": "2026-12-02T14:04:23.558Z",
+  "generatedAt": "2026-12-04T12:35:12.324Z",
   "gates": [
     {
       "module": "1. Dados geográficos e camadas municipais",
       "passed": true,
-      "durationMs": 2096.5998
+      "durationMs": 1062.6714000000002
     },
     {
       "module": "2. Grafo e algoritmos",
       "passed": true,
-      "durationMs": 76.79489999999987
+      "durationMs": 77.66200000000003
     },
     {
       "module": "3. Grade espacial",
       "passed": true,
-      "durationMs": 834.1019000000001
+      "durationMs": 825.5171
     },
     {
       "module": "3. Simulação espacial densa e esparsa",
       "passed": true,
-      "durationMs": 86.89980000000014
+      "durationMs": 100.91329999999994
     },
     {
       "module": "4. Associação espacial",
       "passed": true,
-      "durationMs": 823.9726999999998
+      "durationMs": 797.029
     },
     {
       "module": "4. Associação sob demanda e edição em cascata",
       "passed": true,
-      "durationMs": 81.05740000000014
+      "durationMs": 91.9380000000001
     },
     {
       "module": "5. Roteamento temporal",
       "passed": true,
-      "durationMs": 82.86439999999993
+      "durationMs": 94.94729999999981
+    },
+    {
+      "module": "5. Navegação reativa e causalidade",
+      "passed": true,
+      "durationMs": 81.66580000000022
+    },
+    {
+      "module": "5. Conectividade Norte–Sul e busca municipal",
+      "passed": true,
+      "durationMs": 670.9189999999999
     },
     {
       "module": "6. Relógio e integração real e municipal",
       "passed": true,
-      "durationMs": 591.3182999999999
+      "durationMs": 594.4441999999999
     },
     {
       "module": "6. Interface no navegador",
       "passed": true,
-      "durationMs": 16422.0464
+      "durationMs": 22199.6197
     }
   ]
 }

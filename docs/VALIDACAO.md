@@ -2,6 +2,14 @@
 
 Executada em 01/12/2026, respeitando a sequência dos módulos. `node scripts/check.mjs --browser` interrompe na primeira falha; `artifacts/acceptance.json` registra o resultado mais recente.
 
+## Navegação reativa — 04/12/2026
+
+**18 testes Python, 44 testes JavaScript e 12 testes de navegador aprovados.** Os novos testes cobrem ausência de conhecimento futuro, recálculo no meio de uma aresta sem teletransporte, reversa existente/ausente, espera e retomada, exposição parcial, limites de nós e tempo, preservação literal do histórico em intervenções manuais e equivalência das buscas nos quatro objetivos. O navegador verifica ainda a adição de foco sem efeito retroativo, custos por plano e acumulados, exibição das arestas examinadas, camadas 3D e histórico limitado ao instante exibido.
+
+A reprodução da navegação usa somente o retrato atual em cada decisão. O módulo de planejamento futuro permanece testado como referência, mas não é usado pela interface. Ver [modelo reativo](NAVEGACAO_REATIVA.md).
+
+O caso Norte–Sul revelou uma falha independente do orçamento: o filtro municipal antigo excluía vias `trunk`, omitindo Igapó. Após corrigir a aquisição, a rede possui 27.301 nós e 79.500 arestas. O teste bloqueia 56 arestas identificadas como Newton Navarro e exige passagem pela Ponte Presidente Costa e Silva: ambos os algoritmos retornam 10.629,836 m e 7.766 s. O horizonte padrão de 600 s não impede calcular esse plano; o exemplo da interface amplia a reprodução para 10.800 s e confirma a chegada. Métricas em `artifacts/reactive-city-validation.json`.
+
 ## Ampliação municipal — 02/12/2026
 
 Os critérios sequenciais foram novamente aprovados: **18 testes Python, 36 testes JavaScript e 8 testes de navegador**. Foram adicionadas verificações de alturas e rasterização, equivalência entre autômatos denso/esparso, focos em extremos distantes de uma grade de quatro milhões de células, limite de memória explícito, edição em cascata, divisão de reversas/paralelas, associação JS/Python nas 358 geometrias do demonstrador e cobertura municipal de todas as coordenadas do limite e das vias.

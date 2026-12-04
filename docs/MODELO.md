@@ -2,6 +2,8 @@
 
 Entrega acadêmica: 09/12/2026. Simulador didático; não prevê incêndios reais nem recomenda evacuação operacional.
 
+**Atualização de 04/12:** a interface passou a usar [navegação reativa](NAVEGACAO_REATIVA.md), com retratos atuais, recálculo na posição real e custos efetivamente realizados. As equações do incêndio, associação espacial e heurísticas abaixo continuam válidas. As seções sobre busca única `(v,k)` com cenário conhecido descrevem o módulo anterior, preservado como referência experimental, e não o comportamento atual da interface. Os adiamentos de replanejamento citados no plano inicial foram superados por essa atualização.
+
 ## 1. Independência espacial
 
 A grade cobre um retângulo urbano no sistema métrico do grafo, com margem configurável. Ela inclui ruas, vegetação, edificações e células de cobertura desconhecida. O simulador recebe apenas grade, focos e parâmetros: não recebe nós nem arestas. O fogo não segue o grafo. A ligação com a rede ocorre depois, pela interseção das geometrias com as células. Alterar ou remover a rede não altera a evolução do incêndio.

@@ -1,5 +1,5 @@
 import {indexGraph} from './core/graph.js';
-import {agentPosition} from './core/temporal.js';
+import {navigationAt,sliceGeometry,blockedAt} from './core/reactive.js';
 import {SimulationClock} from './core/clock.js';
 import {demoFoci} from './core/scenarios.js';
 import {sampleField,affectedCells} from './core/fire.js';
@@ -17,7 +17,9 @@ let canvas,context,originMarker,destinationMarker,agentMarker,routeLayer,focusLa
 const edgeLayers=new Map();
 let viewer=null,viewMode='2d',buildings={features:[]},landuse={features:[]},boundary=null,projector,originalData,history=[],edits=[],editSequence=0,connectionStart=null,nodeLayer,boundaryLayer;
 let edgeBounds=new Map(),visibleAssociations=new Map(),dataset='demo';
-let roadCanvas,roadSvg;
+let roadCanvas,roadSvg,routeCanvas;
+let blockEvents=[],journeyBlocked=[],agentMarkers=[],routeRevision=0,lastRouteStamp='',lastHistoryStamp='';
+const routeColors={dijkstra:{initial:'#67b7df',actual:'#175ca3',touched:'#109ba2'},astar:{initial:'#c996e0',actual:'#7635a2',touched:'#d99a16'}};
 const icon=(text,color)=>L.divIcon({className:'',html:`<div class="map-marker" style="background:${color}">${text}</div>`,iconSize:[30,30],iconAnchor:[15,15]});
 const pointForCell=cell=>{
  return cellCorners(grid,cell).map(p=>projector.forward(p));
@@ -38,13 +40,14 @@ function closestNode(latlng,maxDistance=80) {
  return best.id;
 }
 function controlsBusy(value) {
- busy=value;document.querySelectorAll('.sidebar button,.sidebar input,.sidebar select').forEach(el=>el.disabled=value);
+ busy=value;document.querySelectorAll('.sidebar button:not(#cancel-job),.sidebar input,.sidebar select').forEach(el=>el.disabled=value);
+ $('cancel-job').hidden=!value;
  $('calculate').disabled=value;$('apply').disabled=value;$('play').disabled=value||!field;
  $('calculate').textContent=value?'Calculando…':'Calcular rotas';
  $('undo-edit').disabled=value||!history.length;
 }
-function newWorker() {
- if(pending){pending.reject(new Error('Consulta substituída por uma edição do cenário'));pending=null;}
+function newWorker(reason='Consulta substituída por uma edição do cenário') {
+ if(pending){pending.reject(new Error(reason));pending=null;}
  worker?.terminate();worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'});
  worker.onmessage=({data:reply})=>{
   if(!pending||pending.id!==reply.id)return;
@@ -59,6 +62,8 @@ function request(message) {
 function clearRoute(message='Cenário alterado. Calcule uma nova rota.') {
  clock?.pause();if(clock)clock.seek(Math.min(config.horizon_s,Math.max(0,number('departure')||0)));
  results=[];selected=0;routeLayer?.clearLayers();agentMarker?.remove();agentMarker=null;
+ agentMarkers.forEach(m=>m.remove());agentMarkers=[];blockEvents=[];journeyBlocked=[];routeRevision++;lastHistoryStamp='';
+ $('totals-body')?.replaceChildren();$('history-body')?.replaceChildren();viewer?.setNavigation([],[]);
  $('results-body').innerHTML='<tr><td colspan="7" class="empty">Aguardando cálculo das rotas.</td></tr>';
  $('export').disabled=true;$('play').textContent='Reproduzir';$('agent-status').textContent='Calcule uma rota para acompanhar o agente.';
  if(message)status(message);lastStep=-1;render();
@@ -66,6 +71,10 @@ function clearRoute(message='Cenário alterado. Calcule uma nova rota.') {
 function readConfig() {
  const cfg=structuredClone(baseConfig);
  cfg.dt_s=number('dt');cfg.horizon_s=number('horizon');cfg.speed_mps=number('speed');cfg.threshold=number('threshold');
+ if(!Number.isFinite(cfg.horizon_s)||cfg.horizon_s<cfg.dt_s||cfg.horizon_s>86400)throw new Error('Duração da simulação deve estar entre Δt e 86400 s.');
+ cfg.limits.steps=Math.max(cfg.limits.steps,Math.ceil(cfg.horizon_s/cfg.dt_s));
+ cfg.limits.states=number('search-states');cfg.limits.search_ms=number('search-ms');
+ if(!Number.isInteger(cfg.limits.states)||cfg.limits.states<1||cfg.limits.states>2000000||!Number.isFinite(cfg.limits.search_ms)||cfg.limits.search_ms<1||cfg.limits.search_ms>120000)throw new Error('Use 1 a 2.000.000 nós por busca e 1 a 120.000 ms.');
  cfg.fire.spread_per_s=number('spread');cfg.fire.burn_s=number('burn');cfg.fire.danger_radius_m=number('radius');
  const raw={time:number('weight-time'),distance:number('weight-distance'),risk:number('weight-risk')},sum=Object.values(raw).reduce((a,b)=>a+b,0);
  if(Object.values(raw).some(v=>!Number.isFinite(v)||v<0)||sum<=0)throw new Error('Pesos devem ser não negativos, com pelo menos um positivo.');
@@ -76,7 +85,8 @@ async function rebuild() {
  clearRoute(null);controlsBusy(true);status('Simulando a evolução completa do cenário…');
  try {
   config=readConfig();newWorker();
-  const reply=await request({type:'simulate',graph:data,grid,associations,config,foci});
+  const simulationGrid={...grid,storage:'sparse'};
+  const reply=await request({type:'simulate',graph:data,grid:simulationGrid,associations,config,foci});
   field=reply.field;clock=new SimulationClock(config.horizon_s);clock.rate=number('rate');
   clock.seek(Math.min(config.horizon_s,Math.ceil(number('departure')/config.dt_s)*config.dt_s));
   $('timeline').max=config.horizon_s;$('horizon-label').textContent=`${config.horizon_s} s`;
@@ -91,32 +101,59 @@ async function calculate() {
  if(busy)return;
  if(!origin||!destination){status('Selecione origem e destino existentes após editar o grafo.',true);return;}
  if(!await rebuild())return;
- controlsBusy(true);status('Explorando estados de posição e tempo…');
+ controlsBusy(true);status('Calculando navegação com observações do instante atual…');
  try {
   const departureK=Math.ceil(number('departure')/config.dt_s);
   $('departure').value=departureK*config.dt_s;clock.seek(departureK*config.dt_s);
-  const query={origin,destination,departureK,criterion:$('criterion').value,algorithm:$('algorithm').value,blockedEdges:[...blocked]};
+  journeyBlocked=[...blocked];blockEvents=[];
+  const query={origin,destination,departureK,criterion:$('criterion').value,algorithm:$('algorithm').value,blockedEdges:journeyBlocked,mode:'reactive'};
   const reply=await request({type:'route',query});results=reply.results;selected=Math.max(0,results.findIndex(r=>r.status==='ok'));
-  renderResults();drawRoute();$('export').disabled=false;
+  routeRevision++;renderResults();drawRoute();$('export').disabled=false;
   if(results.every(r=>r.status==='ok')) {
    const equivalent=results.length<2||Math.abs(results[0].cost-results[1].cost)<=1e-8*Math.max(1,Math.abs(results[0].cost),Math.abs(results[1].cost));
-   status(equivalent?'Rota admissível no cenário simulado. Os algoritmos concordam no custo ótimo.':'Divergência entre algoritmos: exporte o resultado para investigação.',!equivalent);
+   status(equivalent?'Plano inicial: os algoritmos concordam no custo ótimo atual. Reproduza para observar os recálculos.':'Planos iniciais divergentes: confira os limites de busca e exporte o resultado.',!equivalent);
   } else status(results.map(r=>`${r.algorithm==='astar'?'A*':'Dijkstra'}: ${statusName(r.status)}`).join(' · '),true);
   const notes=$('criterion').value==='risk'?'Para exposição, A* usa h = 0 e equivale a Dijkstra. ':'';
-  $('result-note').textContent=notes+`Partida: ${departureK*config.dt_s} s. Exposição em indicador·s. Busca exclui preparação e simulação. Clique no algoritmo para visualizar sua rota.`;
+  $('result-note').textContent=notes+`Planos usam apenas o perigo observado agora. Alterações no caminho são percebidas a cada ${config.dt_s} s. Custo percorrido integra o movimento real; Σ dos planos inclui trechos sobrepostos. O horizonte encerra a reprodução, não limita o comprimento do plano.`;
   render();
  }catch(error){status(error.message,true);}finally{controlsBusy(false);}
 }
-function statusName(value){return {'ok':'admissível','no-path':'nenhuma rota admissível no horizonte','invalid-start':'origem inadmissível no instante de partida','limit':'busca interrompida pelo limite de estados'}[value]??value;}
+function statusName(value){return {'ok':'plano disponível','no-path':'sem caminho nas condições atuais','invalid-start':'posição atual em perigo; aguardando mudança','limit':'limite de busca atingido'}[value]??value;}
 function renderResults() {
  const body=$('results-body');body.replaceChildren();
+ const totals=$('totals-body');totals.replaceChildren();
+ const histories=[];
  results.forEach((r,i)=>{
+  const view=navigationAt(r,clock.time,graph),p=view.plan??r;
   const tr=document.createElement('tr'),first=document.createElement('td'),button=document.createElement('button');
   button.className='route-choice';button.textContent=r.algorithm==='astar'?'A*':'Dijkstra';button.setAttribute('aria-label',`Visualizar rota de ${button.textContent}`);
   button.onclick=()=>{selected=i;drawRoute();render();};first.append(button);tr.append(first);
-  const values=r.status==='ok'?[format(r.cost,4),`${format(r.distance)} m`,`${format(r.time)} s`,format(r.risk,3),format(r.expanded,0),`${format(r.executionMs,2)} ms`]:[statusName(r.status),'—','—','—',format(r.expanded,0),`${format(r.executionMs,2)} ms`];
+  const values=p.status==='ok'?[format(p.cost,4),`${format(p.distance)} m`,`${format(p.time)} s`,format(p.risk,3),format(p.expanded,0),`${format(p.executionMs,2)} ms`]:[statusName(p.status)+(p.limitReason==='time'?' (tempo)':p.limitReason==='states'?' (nós)':''),'—','—','—',format(p.expanded,0),`${format(p.executionMs,2)} ms`];
   for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);
+  appendRow(totals,[button.textContent,r.cost===null?'—':format(r.cost,3),format(view.plannedSum,3),format(view.cost,3),`${format(view.distance)} m`,`${format(view.time)} s`,format(view.risk,3),view.plans.length]);
+  view.plans.forEach((plan,j)=>{const end=view.plans[j+1]?.at??clock.time,steps=r.travel.filter(t=>t.plan===j&&t.start<end);const real=navigationAt({...r,travel:steps},end,graph);histories.push({at:plan.at,values:[button.textContent,j+1,`${format(plan.at)} s`,plan.reason,plan.cost===null?statusName(plan.status):format(plan.cost,3),format(real.cost,3),`${format(real.distance)} m`,format(plan.expanded,0),`${format(plan.executionMs,2)} ms`]});});
  });
+ const stamp=results.map(r=>r.plans.filter(p=>p.at<=clock.time).length).join('/')+':'+Math.floor(clock.time)+':'+routeRevision;
+ if(stamp!==lastHistoryStamp){lastHistoryStamp=stamp;$('history-body').replaceChildren();histories.sort((a,b)=>a.at-b.at).forEach(h=>appendRow($('history-body'),h.values));}
+}
+function appendRow(body,values){const tr=document.createElement('tr');for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td);}body.append(tr);}
+
+async function updateNavigation(resimulate=false){
+ const time=Math.min(field.horizon,Math.ceil(clock.time/config.dt_s)*config.dt_s);clock.pause();clock.seek(time);controlsBusy(true);status('Recalculando a partir das observações atuais, preservando o percurso anterior…');
+ try{
+  if(resimulate){newWorker();const reply=await request({type:'simulate',graph:data,grid:{...grid,storage:'sparse'},associations,config,foci});field=reply.field;}
+  const query={origin,destination,departureK:results[0].departure/config.dt_s,criterion:$('criterion').value,algorithm:$('algorithm').value,blockedEdges:journeyBlocked,blockEvents,mode:'reactive',resumeResults:results,resumeTime:time};
+  const reply=await request({type:'route',query});results=reply.results;routeRevision++;clock.seek(time);lastStep=-1;renderResults();drawRoute();render();
+  status('Navegação atualizada. O percurso anterior foi preservado; reproduza para continuar.');
+ }catch(error){status(error.message,true);}finally{controlsBusy(false);}
+}
+function editBlocks(changes){
+ if(busy)return;
+ if(results.length){
+  const time=Math.min(field.horizon,Math.ceil(clock.time/config.dt_s)*config.dt_s);clock.pause();clock.seek(time);
+  blockEvents=blockEvents.filter(e=>e.time<=time);for(const [edgeId,value] of changes)blockEvents.push({time,edgeId,blocked:value});
+  blocked=blockedAt(journeyBlocked,blockEvents,time);updateFoci();updateNavigation();
+ }else{for(const [id,value] of changes)value?blocked.add(id):blocked.delete(id);clearRoute();updateFoci();drawFire();}
 }
 function updateEndpoints() {
  for(const [id,letter,marker,label] of [[origin,'A',originMarker,'origin-name'],[destination,'B',destinationMarker,'destination-name']]) {
@@ -136,14 +173,26 @@ function updateFoci() {
  $('clear-blocks').hidden=!blocked.size;$('clear-blocks').textContent=`Remover ${blocked.size} bloqueio(s)`;
 }
 function drawRoute() {
- routeLayer.clearLayers();agentMarker?.remove();agentMarker=null;
- const r=results[selected];if(r?.status!=='ok')return;
- for(const t of r.transitions) {
-  const points=graph.edges.get(t.edgeId).xy.map(xyToLatLng);
-  L.polyline(points,{pane:'routes',color:'#fff',weight:8,opacity:.9,interactive:false}).addTo(routeLayer);
-  L.polyline(points,{pane:'routes',color:r.algorithm==='astar'?'#784daa':'#2269ac',weight:4.5,opacity:1,interactive:false}).addTo(routeLayer);
- }
- agentMarker=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="agent-marker"></div>',iconSize:[17,17],iconAnchor:[8,8]}),zIndexOffset:200}).addTo(map);
+ if(!routeLayer)return;routeLayer.clearLayers();agentMarkers.forEach(m=>m.remove());agentMarkers=[];
+ const overlays=[],agents=[],explored=[];
+ results.forEach((r,index)=>{
+  const view=navigationAt(r,clock.time,graph),colors=routeColors[r.algorithm];
+  explored.push(`${r.algorithm==='astar'?'A*':'Dijkstra'}: ${format(view.touched.length,0)} arestas examinadas`);
+  const add=(segments,color,kind,dash,weight,opacity=1)=>{
+   const lines=segments.map(t=>{const e=graph.edges.get(t.edgeId);return e?sliceGeometry(e.xy,t.s0??0,t.s1??e.length):[];}).filter(p=>p.length>1);
+   if(!lines.length)return;overlays.push({lines,color,kind,dash});
+   L.polyline(lines.map(line=>line.map(xyToLatLng)),{pane:'routes',renderer:routeCanvas,color,weight,opacity,dashArray:dash,interactive:false,className:`navigation-${kind}-${r.algorithm}`}).addTo(routeLayer);
+  };
+  if($(`touched-${r.algorithm}`).checked)add(view.touched.map(edgeId=>({edgeId})),colors.touched,'touched',null,2,.5);
+  if($(`initial-${r.algorithm}`).checked)add(r.transitions,colors.initial,'initial','8 7',index?4:8,.85);
+  if($('show-current').checked&&view.plan?.status==='ok')add(view.plan.transitions,colors.actual,'current','2 6',2,.7);
+  if($(`actual-${r.algorithm}`).checked){
+   add(view.segments,colors.actual,'actual',null,index?3:6);
+   const marker=L.marker(xyToLatLng(view.position),{icon:L.divIcon({className:'',html:`<div class="navigation-agent" style="background:${colors.actual}">${r.algorithm==='astar'?'A*':'D'}</div>`,iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:200+index}).addTo(map);agentMarkers.push(marker);agents.push({point:view.position,color:colors.actual});
+  }
+ });
+ $('exploration-info').textContent=explored.join(' · ');
+ viewer?.setNavigation(overlays,agents);
 }
 function drawFire() {
  if(!map||!field||viewMode==='3d')return;
@@ -168,13 +217,18 @@ function drawFire() {
 }
 function render() {
  if(!clock)return;
+ if(results.length){blocked=blockedAt(journeyBlocked,blockEvents,clock.time);$('clear-blocks').hidden=!blocked.size;$('clear-blocks').textContent=`Remover ${blocked.size} bloqueio(s)`;}
  $('time-label').textContent=stamp(clock.time);$('timeline').value=clock.time;$('play').textContent=clock.playing?'Pausar':'Reproduzir';
  const k=Math.floor(clock.time/(field?.dt??config.dt_s));if(k!==lastStep){lastStep=k;drawFire();}
  const result=results[selected];
- if(viewer&&viewMode==='3d'&&field)viewer.setFrame(field,clock.time,foci,result,result?.status==='ok'?agentPosition(result,graph,clock.time):null,blocked);
- if(result?.status==='ok'&&agentMarker) {
-  agentMarker.setLatLng(xyToLatLng(agentPosition(result,graph,clock.time)));
-  $('agent-status').textContent=clock.time<result.departure?`Partida em ${format(result.departure)} s`:clock.time>=result.arrival?`Chegada em ${format(result.arrival)} s · ${result.algorithm==='astar'?'A*':'Dijkstra'}`:`Agente em deslocamento · ${result.algorithm==='astar'?'A*':'Dijkstra'}`;
+ if(results.length){
+  const routeStamp=`${routeRevision}/${Math.floor(clock.time*2)}/${viewMode}`;
+  if(routeStamp!==lastRouteStamp){lastRouteStamp=routeStamp;drawRoute();renderResults();}
+ }
+ if(viewer&&viewMode==='3d'&&field)viewer.setFrame(field,clock.time,foci,null,null,blocked);
+ if(result) {
+  const view=navigationAt(result,clock.time,graph),p=view.plan;
+  $('agent-status').textContent=clock.time<result.departure?`Partida em ${format(result.departure)} s`:view.arrived?'Destino alcançado':p?.status==='limit'?`Busca interrompida: aumente o limite de ${p.limitReason==='time'?'tempo':'nós'}.`:clock.time>=field.horizon?'Horizonte encerrado: aumente a duração para continuar.':p?.status!=='ok'?statusName(p?.status):`Em deslocamento · plano ${view.plans.length} · ${result.algorithm==='astar'?'A*':'Dijkstra'}`;
  }
 }
 function preset(name) {
@@ -195,7 +249,7 @@ async function loadData(name){
  indexBounds();visibleAssociations.clear();
  $('region').textContent=`${data.name} · ${name==='city'?'grade cobre todo o município; nenhum recorte de simulação ativo':'dados de demonstração'}`;
  $('network-stats').textContent=`${format(data.nodes.length,0)} nós · ${format(data.edges.length,0)} arestas`;
- $('grid-info').textContent=`${format(grid.rows*grid.cols,0)} células de ${grid.cellSize} m · ${grid.storage==='sparse'?'armazenamento temporal esparso':'armazenamento denso'}.`;
+ $('grid-info').textContent=`${format(grid.rows*grid.cols,0)} células de ${grid.cellSize} m · histórico temporal esparso.`;
  $('source-status').textContent=`Superfícies: ${data.metadata.surfaceStatus}. Prédios OSM disponíveis nesta área: ${buildings.features.length}.`;
  const values={dt:config.dt_s,horizon:config.horizon_s,speed:config.speed_mps,spread:config.fire.spread_per_s,burn:config.fire.burn_s,radius:config.fire.danger_radius_m,threshold:config.threshold};
  for(const [id,value] of Object.entries(values))$(id).value=value;
@@ -252,12 +306,15 @@ function undoEdit(){
  $('network-stats').textContent=`${format(data.nodes.length,0)} nós · ${format(data.edges.length,0)} arestas`;$('edit-info').textContent='Última edição desfeita; recalcule a rota.';
 }
 function handlePoint(latlng,nodeId=null){
- if(busy||mode==='block')return;
+ if(busy)return;
  try{
   const point=projector.inverse([latlng.lng,latlng.lat]);
   if(mode==='add-node'&&gridCell(grid,...point)===null)throw new Error('Adicione o nó dentro da grade do cenário.');
-  if(mode==='focus'){
-   const cell=gridCell(grid,...point);if(cell===null)throw new Error('Clique dentro da grade do cenário.');foci.push({cell,start:number('focus-start'),strength:number('focus-strength')});rebuild();
+  if(mode==='block'){
+   let nearest=null;for(const e of data.edges){const box=edgeBounds.get(e.id);if(point[0]<box[0]-15||point[0]>box[2]+15||point[1]<box[1]-15||point[1]>box[3]+15)continue;const p=nearestOnLine(e.xy,point);if(p.distance<=15&&(!nearest||p.distance<nearest.distance))nearest={...p,id:e.id};}
+   if(!nearest)throw new Error('Clique a até 15 m de uma via.');editBlocks([[nearest.id,!blocked.has(nearest.id)]]);
+  }else if(mode==='focus'){
+   const cell=gridCell(grid,...point);if(cell===null)throw new Error('Clique dentro da grade do cenário.');foci.push({cell,start:Math.max(number('focus-start'),results.length?Math.ceil(clock.time/config.dt_s)*config.dt_s:0),strength:number('focus-strength')});if(results.length){updateFoci();updateNavigation(true);}else rebuild();
   }else if(mode==='origin'||mode==='destination'){
    const id=nodeId??closestNode(latlng);if(mode==='origin')origin=id;else destination=id;updateEndpoints();clearRoute();
   }else if(mode==='remove-node'){
@@ -299,7 +356,7 @@ async function showView(value){
    viewer.explode(number('layer-gap')/100);setMode('inspect');
   }
   if(viewer)viewer.visible=value==='3d';
-  if(value==='2d'){map.invalidateSize();drawNetwork();drawFire();}else{viewer.resize();render();}
+  if(value==='2d'){map.invalidateSize();drawNetwork();drawFire();}else{viewer.resize();routeRevision++;render();}
   $('view-note').textContent=value==='3d'?`${buildings.features.length} edifícios OSM · grade lógica ${grid.cellSize} m · alturas ausentes identificadas`:'Mapa cartográfico e simulação temporal';
  }catch(error){status(`Visualização 3D indisponível: ${error.message}`,true);}
 }
@@ -310,10 +367,11 @@ async function init() {
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
  map.createPane('fire').style.zIndex=350;map.createPane('roads').style.zIndex=410;map.createPane('routes').style.zIndex=450;
  roadCanvas=L.canvas({pane:'roads'});roadSvg=L.svg({pane:'roads'});
+ routeCanvas=L.canvas({pane:'routes'});
  canvas=L.DomUtil.create('canvas','fire-canvas',map.getPane('fire'));context=canvas.getContext('2d');
  networkLayer=L.geoJSON(null,{pane:'roads',style:{color:'#7e9690',weight:2,opacity:.55},onEachFeature:(feature,layer)=>{
   const id=feature.properties.id;edgeLayers.set(id,layer);
-  layer.on('click',event=>{if(mode==='block'&&!busy){L.DomEvent.stopPropagation(event);blocked.has(id)?blocked.delete(id):blocked.add(id);clearRoute();updateFoci();drawFire();}});
+  layer.on('click',event=>{if(mode==='block'&&!busy){L.DomEvent.stopPropagation(event);editBlocks([[id,!blocked.has(id)]]);}});
  }}).addTo(map);
  nodeLayer=L.layerGroup().addTo(map);fitDataset();drawNetwork();
  routeLayer=L.layerGroup().addTo(map);focusLayer=L.layerGroup().addTo(map);
@@ -324,23 +382,30 @@ async function init() {
  document.querySelectorAll('[data-mode]').forEach(button=>button.onclick=()=>setMode(button.dataset.mode));
  $('undo-edit').onclick=()=>undoEdit();$('restore-graph').onclick=()=>{if(busy)return;changeGraph(originalData,'Grafo original restaurado');};
  $('dataset').onchange=()=>switchDataset($('dataset').value);
+ $('bridge-example').onclick=async()=>{
+  if(busy)return;if(dataset!=='city')await switchDataset('city');if(dataset!=='city')return;
+  clearRoute();origin='2057748230';destination='526591631';blocked=new Set(data.edges.filter(e=>/Navarro/.test(e.tags?.name??'')).map(e=>e.id));foci=[];$('scenario').value='none';$('criterion').value='distance';$('algorithm').value='compare';$('departure').value=0;$('horizon').value=10800;$('search-states').value=400000;$('search-ms').value=10000;
+  updateEndpoints();updateFoci();fitDataset();await calculate();
+ };
+ $('cancel-job').onclick=()=>{newWorker('Cálculo cancelado pelo usuário. Ajuste os limites e tente novamente.');clearRoute('Cálculo cancelado. Calcule novamente para iniciar a navegação.');};
  setupViews();
  $('calculate').onclick=calculate;$('apply').onclick=rebuild;
  $('scenario').onchange=()=>{if(!busy)preset($('scenario').value);};
  $('clear-foci').onclick=()=>{if(!busy){foci=[];rebuild();}};
- $('clear-blocks').onclick=()=>{blocked.clear();clearRoute();updateFoci();drawFire();};
+ $('clear-blocks').onclick=()=>editBlocks([...blocked].map(id=>[id,false]));
  $('play').onclick=()=>{clock.playing?clock.pause():clock.play();render();};
  $('reset').onclick=()=>{clock.pause();clock.seek(results[selected]?.departure??0);render();};
  $('timeline').oninput=()=>{clock.pause();clock.seek(number('timeline'));render();};
  $('rate').onchange=()=>{clock.rate=number('rate');};
- for(const id of ['criterion','algorithm','departure','speed','dt','horizon','spread','burn','radius','threshold','weight-time','weight-distance','weight-risk']) $(id).onchange=()=>{
+ for(const id of ['criterion','algorithm','departure','speed','dt','horizon','search-states','search-ms','spread','burn','radius','threshold','weight-time','weight-distance','weight-risk']) $(id).onchange=()=>{
   $('weights').hidden=$('criterion').value!=='combined';clearRoute('Parâmetros alterados. Aplique ou calcule para usar a nova configuração.');$('play').disabled=true;
  };
+ for(const id of ['initial-dijkstra','actual-dijkstra','initial-astar','actual-astar','touched-dijkstra','touched-astar','show-current'])$(id).onchange=()=>{routeRevision++;drawRoute();};
  $('about').onclick=()=>$('model-dialog').showModal();$('close-dialog').onclick=()=>$('model-dialog').close();
  $('export').onclick=()=>{
   const originalNodes=new Set(originalData.nodes.map(n=>n.id)),originalEdges=new Set(originalData.edges.map(e=>e.id));
   const graphPatch={nodesAdded:data.nodes.filter(n=>!originalNodes.has(n.id)),nodesRemoved:originalData.nodes.filter(n=>!graph.nodes.has(n.id)).map(n=>n.id),edgesAdded:data.edges.filter(e=>!originalEdges.has(e.id)),edgesRemoved:originalData.edges.filter(e=>!graph.edges.has(e.id)).map(e=>e.id)};
-  const snapshot={schemaVersion:2,exportedAt:new Date().toISOString(),source:data.metadata,dataset,graphEdits:edits,graphPatch,grid:{storage:grid.storage??'dense',cellSize:grid.cellSize,rows:grid.rows,cols:grid.cols,x0:grid.x0,y0:grid.y0,crs:grid.crs},config,foci,blockedEdges:[...blocked],origin,destination,criterion:$('criterion').value,results};
+  const snapshot={schemaVersion:3,mode:'reactive',exportedAt:new Date().toISOString(),source:data.metadata,dataset,graphEdits:edits,graphPatch,grid:{storage:'sparse',cellSize:grid.cellSize,rows:grid.rows,cols:grid.cols,x0:grid.x0,y0:grid.y0,crs:grid.crs},config,foci,blockedEdges:journeyBlocked,blockEvents,origin,destination,criterion:$('criterion').value,results};
   const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='ignis-resultados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  };
  await rebuild();

@@ -4,7 +4,7 @@
 
 Projeto acadêmico da disciplina DCA3702 — Algoritmos e Estruturas de Dados II, UFRN. Entrega prevista: **09/12/2026**.
 
-O IGNIS compara implementações próprias de Dijkstra e A* sobre uma rede de pedestres real do OpenStreetMap. O incêndio evolui em uma grade independente da rede. Cada travessia consulta todas as células e instantes atravessados, evitando recomendar um segmento que se torne inadmissível antes da saída.
+O IGNIS compara implementações próprias de Dijkstra e A* sobre uma rede de pedestres real do OpenStreetMap. O incêndio evolui em uma grade independente da rede. A navegação usa as condições atuais, acompanha as mudanças no caminho e recalcula a partir da posição real do agente. A exposição é integrada durante o percurso; acontecimentos futuros não participam do planejamento.
 
 **Simulação didática, não previsão física ou orientação de evacuação real.** Indicadores, coeficientes e limites são hipotéticos. O destino é um ponto de chegada, não um abrigo certificado.
 
@@ -26,7 +26,9 @@ Abrir http://127.0.0.1:4173. O mapa de fundo e as fontes externas usam internet;
 5. Reproduza ou arraste a linha do tempo. A velocidade de reprodução não altera a simulação.
 6. Exporte os resultados em JSON. Alterar o cenário invalida a rota anterior.
 
-Para a cobertura municipal, selecione **Natal inteira · grade municipal**: 27.179 nós, 78.618 arestas e 4.255.370 células de 10 m. O histórico do incêndio é esparso, sem restringir a simulação a um recorte local. **Camadas 3D** mostra separadamente uso do solo, 13.022 feições de edificações, grade, rede, combustão, perigo e rota. Alturas estimadas ou ausentes são identificadas. O editor adiciona/divide/conecta nós e remove todas as arestas incidentes ao excluir um nó, preservando os vizinhos.
+Na navegação reativa, bloquear uma via ou adicionar um foco durante a reprodução preserva o percurso anterior e recalcula sua continuação. As cores distinguem planos iniciais e percursos reais de cada algoritmo; checkboxes mostram arestas examinadas. As tabelas separam custos previstos por plano, sua soma e o custo efetivamente percorrido. **Nós por busca**, **Tempo por busca** e **Duração da simulação** são controles independentes. O botão **Exemplo Norte–Sul · ponte bloqueada** demonstra a alternativa por Igapó com a Newton Navarro bloqueada. Ver [navegação reativa e critérios de validação](docs/NAVEGACAO_REATIVA.md).
+
+Para a cobertura municipal, selecione **Natal inteira · grade municipal**: 27.301 nós, 79.500 arestas e 4.255.370 células de 10 m. O histórico do incêndio é esparso, sem restringir a simulação a um recorte local. **Camadas 3D** mostra separadamente uso do solo, 13.022 feições de edificações, grade, rede, combustão, perigo e rota. Alturas estimadas ou ausentes são identificadas. O editor adiciona/divide/conecta nós e remove todas as arestas incidentes ao excluir um nó, preservando os vizinhos.
 
 Ver [tratamento OSM, grade municipal, 3D e edição](docs/CAMADAS_E_CIDADE.md) para regras, limites, procedência das alturas e comandos de aquisição.
 
@@ -106,7 +108,7 @@ No repositório, selecionar **Settings → Pages → Source: GitHub Actions**. D
 
 ## Limitações e atribuição
 
-Sem modelo térmico, fumaça, meteorologia, agentes múltiplos, congestionamento, limite acumulado de exposição ou replanejamento no meio de uma aresta. A busca é ótima no cenário discretizado dentro do horizonte configurado. Custos de distância e tempo podem divergir pelo arredondamento temporal mesmo com velocidade-base uniforme. Para exposição, A* usa h=0. Os resultados não certificam acesso ou segurança real.
+Sem modelo térmico, fumaça, meteorologia, interação entre agentes, congestionamento ou limite acumulado de exposição. Os dois agentes comparativos são independentes. Cada busca é ótima para o retrato atual observado; a trajetória reativa completa não é necessariamente ótima com conhecimento futuro. Há replanejamento no meio de arestas, sem teletransporte. Custos de distância e tempo podem divergir pelo arredondamento temporal mesmo com velocidade-base uniforme. Para exposição, A* usa h=0. Os resultados não certificam acesso ou segurança real.
 
 Dados © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Leaflet 1.9.4, licença BSD-2-Clause preservada em web/vendor/LICENSE. Three.js 0.187.0 (MIT) desenha o 3D; Proj4js 2.23.0 (MIT) converte coordenadas para apresentação. Licenças preservadas em web/vendor/three/LICENSE e web/vendor/proj4-LICENSE.md. NetworkX serve como armazenamento e oráculo Python; Dijkstra e A* interativos são próprios. Playwright é dependência de desenvolvimento para testes de navegador. Dependências fixadas em uv.lock e package-lock.json.
 
