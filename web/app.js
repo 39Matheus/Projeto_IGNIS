@@ -210,7 +210,7 @@ function drawFire() {
   const e=graph.edges.get(id);if(!e)continue;
   if(!visibleAssociations.has(id))visibleAssociations.set(id,associations.edges[id]??associateLine(e.xy,grid));
   const association=visibleAssociations.get(id);let max=0,burning=false;
-  if(field.storage!=='sparse'||field.frames[k].states.size||field.frames[k].hazard.size)for(const contact of [...association.spans,...association.events])for(const cell of contact.cells){const value=sampleField(field,cell,clock.time);max=Math.max(max,value.hazard);burning||=value.state===1;}
+  for(const contact of [...association.spans,...association.events])for(const cell of contact.cells){const value=sampleField(field,cell,clock.time);max=Math.max(max,value.hazard);burning||=value.state===1;}
   const unavailable=blocked.has(id)||e.accessible===false||burning||max>config.threshold;
   layer.setStyle({color:unavailable?'#a63f32':max>.2?'#d89a29':'#7e9690',weight:unavailable?3:2,opacity:unavailable?.85:.55,dashArray:unavailable?'4 4':null});
  }

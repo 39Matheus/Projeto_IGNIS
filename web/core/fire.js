@@ -76,14 +76,22 @@ export function simulate(grid, cfg, foci=[]) {
 export function sampleField(field,cell,time) {
   if(!Number.isInteger(cell)||cell<0||cell>=field.n||!Number.isFinite(time)||time<0||time>field.horizon) throw new Error('Consulta fora do campo espaço-temporal');
   const k=Math.min(field.steps,Math.floor(time/field.dt));
+  if(field.encoding==='changes'){
+    const history=field.histories.get(cell);if(!history)return {state:0,hazard:0};
+    let lo=0,hi=history.steps.length;while(lo<hi){const mid=(lo+hi)>>>1;if(history.steps[mid]<=k)lo=mid+1;else hi=mid;}
+    return lo?{state:history.states[lo-1],hazard:history.hazards[lo-1]}:{state:0,hazard:0};
+  }
   if(field.storage==='sparse')return {state:field.frames[k].states.get(cell)??0,hazard:field.frames[k].hazard.get(cell)??0};
   return {state:field.states[k*field.n+cell],hazard:field.hazard[k*field.n+cell]};
 }
 
 export function affectedCells(field,k){
+ if(field.encoding==='changes')return (function*(){for(const [cell,h] of field.histories)if(h.steps[0]<=k){const value=sampleField(field,cell,k*field.dt);if(value.state||value.hazard)yield cell;}})();
  if(field.storage==='sparse')return field.frames[k].hazard.keys();
  const cells=[];for(let c=0;c<field.n;c++)if(field.hazard[k*field.n+c]||field.states[k*field.n+c])cells.push(c);return cells;
 }
+
+export function changedCells(field,k){return field.encoding==='changes'?(field.changes[k]??[]):null;}
 
 /** Mesmas regras do autômato denso, mas apenas a fronteira influenciada é visitada. */
 export function simulateSparse(grid,cfg,foci=[]){
@@ -93,7 +101,8 @@ export function simulateSparse(grid,cfg,foci=[]){
   if(!Number.isInteger(f.cell)||f.cell<0||f.cell>=n||!Number.isFinite(f.start)||f.start<0||f.start>cfg.horizon_s||!Number.isFinite(strength)||strength<=0||strength>1||!Number.isFinite(burn)||burn<=0)throw new Error('Foco inválido');
   const k=Math.ceil(f.start/dt);if(!events.has(k))events.set(k,[]);events.get(k).push({...f,strength,burn});
  }
- const states=new Map(),heat=new Map(),burning=new Map(),frames=[];
+ const states=new Map(),heat=new Map(),burning=new Map(),histories=new Map(),changes=[];
+ let previousHazard=new Map(),previousStates=new Map();
  const reach=Math.ceil(cfg.fire.danger_radius_m/grid.cellSize),kernel=[];
  for(let dr=-Math.min(reach,grid.rows-1);dr<=Math.min(reach,grid.rows-1);dr++)for(let dc=-Math.min(reach,grid.cols-1);dc<=Math.min(reach,grid.cols-1);dc++){
   const d=Math.hypot(dr,dc)*grid.cellSize;
@@ -116,10 +125,19 @@ export function simulateSparse(grid,cfg,foci=[]){
    const value=Math.fround(1-(1-(hazard.get(j)??0))*(1-falloff*burning.get(cell).strength));
    if(value>0||states.has(j))hazard.set(j,value);
   }
-  stored+=states.size+hazard.size;
-  if(stored>cfg.limits.field_values)throw new Error('Limite de registros espaço-temporais excedido; simulação interrompida sem truncamento');
-  frames.push({states:new Map(states),hazard});
+  const modified=[];
+  for(const cell of new Set([...hazard.keys(),...previousHazard.keys(),...states.keys()])){
+   const state=states.get(cell)??0,value=hazard.get(cell)??0;
+   if(state===(previousStates.get(cell)??0)&&value===(previousHazard.get(cell)??0))continue;
+   if(!histories.has(cell))histories.set(cell,[]);histories.get(cell).push(k,state,value);modified.push(cell);stored++;
+  }
+  // Orçamento conservador durante a construção; inclui índices e buffers temporários.
+  const estimatedBytes=stored*40+histories.size*160;
+  if(stored>cfg.limits.field_values||estimatedBytes>(cfg.limits.field_bytes??512*1024*1024))throw new Error(`Memória do histórico do incêndio excedida (${Math.ceil(estimatedBytes/1048576)} MB estimados, ${stored} mudanças). Simulação interrompida sem truncamento. Em Configurações, aumente Memória do incêndio ou reduza a duração; para grandes áreas, importe uma grade mais grossa.`);
+  changes[k]=Uint32Array.from(modified);previousHazard=hazard;previousStates=new Map(states);
   if(k===steps)break;
+  // Sem células acesas o estado fica constante até o próximo foco, sem cópias repetidas.
+  if(!burning.size){const next=[...events.keys()].filter(t=>t>k).sort((a,b)=>a-b)[0];if(next===undefined)break;k=next-1;continue;}
   const frontier=new Set();
   for(const cell of active)for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
    if(!dr&&!dc)continue;const j=neighbor(cell,dr,dc);if(j!==null&&!states.has(j))frontier.add(j);
@@ -135,5 +153,6 @@ export function simulateSparse(grid,cfg,foci=[]){
   }
   for(const cell of ignitions){states.set(cell,1);burning.set(cell,{end:k+1+Math.ceil(cfg.fire.burn_s/dt),strength:1});}
  }
- return {storage:'sparse',frames,n,steps,dt,horizon:cfg.horizon_s,storedValues:stored};
+ for(const [cell,values] of histories){const count=values.length/3,h={steps:new Uint32Array(count),states:new Uint8Array(count),hazards:new Float32Array(count)};for(let i=0;i<count;i++){h.steps[i]=values[i*3];h.states[i]=values[i*3+1];h.hazards[i]=values[i*3+2];}histories.set(cell,h);}
+ return {storage:'sparse',encoding:'changes',histories,changes,n,steps,dt,horizon:cfg.horizon_s,storedValues:stored,packedBytes:stored*13,estimatedPeakBytes:stored*40+histories.size*160};
 }

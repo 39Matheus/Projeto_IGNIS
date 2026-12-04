@@ -4,7 +4,7 @@ import {dijkstra} from './dijkstra.js';
 import {astar} from './astar.js';
 import {associateLine,cellsAt} from './spatial.js';
 import {positionOnGeometry} from './temporal.js';
-import {sampleField,affectedCells} from './fire.js';
+import {sampleField,affectedCells,changedCells} from './fire.js';
 
 const EPS=1e-7,VIRTUAL='@agent-position';
 export function sliceGeometry(xy,from,to){
@@ -84,6 +84,7 @@ function pathChanged(ctx,remaining,location,before,now){
 function worldChanged(ctx,field,before,now){
  if(before.blocked.size!==now.blocked.size||[...before.blocked].some(id=>!now.blocked.has(id)))return true;
  for(const edge of ctx.scheduledEdges)if(restricted(edge,before)!==restricted(edge,now))return true;
+ if(field.encoding==='changes')return changedCells(field,Math.floor(now.time/field.dt)).length>0;
  const cells=new Set([...affectedCells(field,Math.floor(before.time/field.dt)),...affectedCells(field,Math.floor(now.time/field.dt))]);
  for(const c of cells){const a=before.sample(c),b=now.sample(c);if(a.state!==b.state||a.hazard!==b.hazard)return true;}
  return false;

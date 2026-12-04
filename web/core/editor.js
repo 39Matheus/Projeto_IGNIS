@@ -1,4 +1,5 @@
 import {indexGraph} from './graph.js';
+import {gridCell} from './grid.js';
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const geometryLength=xy=>xy.slice(1).reduce((s,p,i)=>s+distance(p,xy[i]),0);
 
@@ -52,5 +53,45 @@ export function connectNodes(data,u,v,id,{bidirectional=true}={}){
  if(length<=0)throw new Error('Nós coincidentes não formam um segmento de deslocamento');
  const edge={id,u,v,key:id,length,xy,speedFactor:1,accessible:true,tags:{name:'Ligação hipotética editada'},custom:true};
  const edges=[...data.edges,edge];if(bidirectional)edges.push({...edge,id:`${id}:reverse`,u:v,v:u,xy:[...xy].reverse()});
+ const result={...data,edges};indexGraph(result);return result;
+}
+
+export function updateNode(data,id,patch,{project,grid}={}){
+ const current=data.nodes.find(n=>n.id===id);if(!current)throw new Error('Vértice inexistente');
+ const node={...current,...patch,id:String(patch.id??id)};
+ if(!node.id.trim()||data.nodes.some(n=>n.id===node.id&&n.id!==id))throw new Error('Identificador de vértice vazio ou duplicado');
+ if(!Number.isFinite(node.lat)||!Number.isFinite(node.lon)||Math.abs(node.lat)>90||Math.abs(node.lon)>180)throw new Error('Latitude/longitude inválidas');
+ [node.x,node.y]=project([node.lon,node.lat]);
+ if(!Number.isFinite(node.x)||!Number.isFinite(node.y)||grid&&gridCell(grid,node.x,node.y)===null)throw new Error('Vértice fora da grade; amplie a área importada antes de mover para fora dela');
+ validateTags(node.tags??{});
+ const edges=data.edges.map(e=>{
+  if(e.u!==id&&e.v!==id)return e;
+  const xy=e.xy.map(p=>[...p]);if(e.u===id)xy[0]=[node.x,node.y];if(e.v===id)xy[xy.length-1]=[node.x,node.y];
+  return {...e,u:e.u===id?node.id:e.u,v:e.v===id?node.id:e.v,xy,length:geometryLength(xy)};
+ });
+ const result={...data,nodes:data.nodes.map(n=>n.id===id?node:n),edges,demo:{...data.demo,origin:data.demo?.origin===id?node.id:data.demo?.origin,destination:data.demo?.destination===id?node.id:data.demo?.destination}};
+ indexGraph(result);return result;
+}
+export function validateTags(tags){if(!tags||Array.isArray(tags)||typeof tags!=='object'||Object.values(tags).some(v=>typeof v!=='string'))throw new Error('Tags OSM devem ser um objeto de textos');}
+export function reverseOf(data,edge){return data.edges.find(e=>e.id!==edge.id&&e.u===edge.v&&e.v===edge.u&&(edge.osmWayId===undefined||e.osmWayId===edge.osmWayId)&&(edge.key===undefined||e.key===edge.key)&&e.xy.length===edge.xy.length&&e.xy.every((p,i)=>distance(p,edge.xy.at(-1-i))<1e-6));}
+export function updateEdge(data,id,patch,{direction='keep'}={}){
+ const previous=data.edges.find(e=>e.id===id);if(!previous)throw new Error('Aresta inexistente');
+ if(!['keep','forward','reverse','both'].includes(direction))throw new Error('Direção inválida');
+ const edge={...previous,...patch,id:previous.id,u:String(patch.u??previous.u),v:String(patch.v??previous.v)};
+ const a=data.nodes.find(n=>n.id===edge.u),b=data.nodes.find(n=>n.id===edge.v);if(!a||!b)throw new Error('Os extremos devem ser vértices existentes');
+ validateTags(edge.tags??{});
+ if(typeof edge.accessible!=='boolean'||edge.blocked!==undefined&&typeof edge.blocked!=='boolean')throw new Error('Acesso/bloqueio devem ser booleanos');
+ if((edge.blockedIntervals??[]).some(pair=>!Array.isArray(pair)||pair.length!==2||!pair.every(Number.isFinite)||pair[0]<0||pair[1]<=pair[0]))throw new Error('Intervalos de bloqueio inválidos');
+ if(!Array.isArray(edge.xy)||edge.xy.length<2||edge.xy.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))throw new Error('Geometria deve conter pares de coordenadas métricas');
+ edge.xy=edge.xy.map(p=>[...p]);edge.xy[0]=[a.x,a.y];edge.xy[edge.xy.length-1]=[b.x,b.y];
+ if(direction==='reverse'){[edge.u,edge.v]=[edge.v,edge.u];edge.xy.reverse();}
+ edge.length=geometryLength(edge.xy);
+ if(direction!=='keep')edge.tags={...edge.tags,'oneway:foot':direction==='both'?'no':'yes'};
+ const reverse=direction==='keep'?null:reverseOf(data,previous);
+ const edges=data.edges.filter(e=>e.id!==id&&e.id!==reverse?.id);edges.push(edge);
+ if(direction==='both'){
+  let reverseId=reverse?.id??`${id}:reverse`;while(edges.some(e=>e.id===reverseId))reverseId+=':r';
+  edges.push({...edge,id:reverseId,u:edge.v,v:edge.u,xy:[...edge.xy].reverse(),tags:{...edge.tags}});
+ }
  const result={...data,edges};indexGraph(result);return result;
 }
