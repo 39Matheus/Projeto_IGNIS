@@ -1,12 +1,16 @@
-# IGNIS
+![Texto Alternativo da Imagem](images\incendio.png)
 
-**Integração Geoespacial para Navegação em Incêndios Simulados**
+# **I.G.N.I.S - Integração Geoespacial para Navegação em Incêndios**
 
-Projeto acadêmico da disciplina DCA3702 — Algoritmos e Estruturas de Dados II, UFRN. Entrega prevista: **09/12/2026**.
+Projeto da Unidade 3 da disciplina DCA3702 - Algoritmos e Estruturas de Dados II. 
 
-O IGNIS compara implementações próprias de Dijkstra e A* sobre uma rede de pedestres real do OpenStreetMap. O incêndio evolui em uma grade independente da rede. A navegação usa as condições atuais, acompanha as mudanças no caminho e recalcula a partir da posição real do agente. A exposição é integrada durante o percurso; acontecimentos futuros não participam do planejamento.
+O IGNIS compara implementações próprias dos algoritmos de Dijkstra e A* aplicadas a uma rede real de circulação de pedestres, obtida do OpenStreetMap. A propagação do incêndio é simulada em uma grade independente dessa rede. O sistema de navegação considera as condições atuais do ambiente, acompanha as alterações nas rotas e recalcula os caminhos a partir da posição atual do agente. A exposição ao incêndio é acumulada ao longo do percurso, sem que eventos futuros sejam considerados durante o planejamento.
 
-**Simulação didática, não previsão física ou orientação de evacuação real.** Indicadores, coeficientes e limites são hipotéticos. O destino é um ponto de chegada, não um abrigo certificado.
+## Integrantes
+
+- Bárbara Lima Cordeiro da Silva ; 20220013738
+- Mateus Vinicius Figueredo de Araújo; 20260000707
+- Matheus Bezeril Pinto ; 20260000716
 
 ## Executar a aplicação
 
