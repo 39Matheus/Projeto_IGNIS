@@ -91,7 +91,7 @@ uv run python -m scripts.sensitivity
 node scripts/sensitivity.mjs
 ```
 
-Os relatórios JSON registram ambiente, resoluções, tempos, custos e estados. Tempos de execução são observações da máquina registrada, não garantias em outros dispositivos. Há 144 buscas comparativas em seis cenários e quatro objetivos; cada algoritmo utiliza memória de travessias nova. A ordem dos algoritmos alterna entre repetições. A análise de sensibilidade mantém o recorte e os focos espaciais, mudando separadamente Δt e célula.
+Os relatórios JSON registram o ambiente, resoluções, tempos, custos e estados. Tempos de execução são observações da máquina registrada, não garantias em outros dispositivos. Há 144 buscas comparativas em seis cenários e quatro objetivos; cada algoritmo utiliza memória de travessias nova. A ordem dos algoritmos alterna entre repetições. A análise de sensibilidade mantém o recorte e os focos espaciais, mudando separadamente Δt e célula.
 
 Ver [modelo e equações](docs/MODELO.md), [validação e resultados](docs/VALIDACAO.md) e [roteiro de apresentação](docs/APRESENTACAO.md).
 
