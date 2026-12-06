@@ -1,4 +1,4 @@
-![Texto Alternativo da Imagem](images/incendio.png)
+![Texto Alternativo da Imagem](images/incendio_image.png)
 
 # **I.G.N.I.S - Integração Geoespacial para Navegação em Incêndios**
 
