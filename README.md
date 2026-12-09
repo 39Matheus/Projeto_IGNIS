@@ -5,7 +5,7 @@
 Projeto final da disciplina DCA3702 - Algoritmos e Estruturas de Dados II, da Universidade Federal do Rio Grande do Norte (UFRN).
 
 **Página interativa:** https://39matheus.github.io/Projeto_IGNIS/  
-**Vídeo de apresentação:** [link]
+**Vídeo de apresentação:** https://www.youtube.com/watch?v=Lp_iWGfjnR8
 
 O IGNIS compara implementações próprias dos algoritmos de Dijkstra e A* aplicadas a uma rede real de circulação de pedestres obtida do OpenStreetMap. A propagação do incêndio é simulada em uma grade independente da rede viária. Durante a navegação, o sistema considera as condições observadas do ambiente, acompanha mudanças no cenário e recalcula os caminhos a partir da posição atual do agente. A exposição ao incêndio é acumulada ao longo do percurso, sem que acontecimentos futuros sejam utilizados indevidamente no planejamento.
 
@@ -218,10 +218,8 @@ As dependências são fixadas em `uv.lock` e `package-lock.json`.
 - A exposição é integrada ao longo do percurso, mas não há limite acumulado de exposição configurado como condição geral de segurança.
 - Os agentes usados na comparação são independentes.
 - Cada busca otimiza o cenário atual observado; a trajetória reativa completa não é necessariamente ótima quando considerada com conhecimento de eventos futuros.
-- O sistema pode recalcular o percurso durante a travessia de uma aresta, sem teletransportar o agente.
 - Custos de distância e tempo podem divergir devido ao arredondamento temporal, mesmo com velocidade-base uniforme.
 - Para o objetivo de exposição, A* utiliza heurística `h = 0`.
-- Alturas de edificações podem ser estimadas ou estar ausentes nos dados de origem.
 - Os resultados são didáticos e não certificam acesso, segurança ou adequação de uma rota para evacuação real.
 
 Consulte [navegação reativa e critérios de validação](docs/NAVEGACAO_REATIVA.md) e [tratamento OSM, grade municipal, 3D e edição](docs/CAMADAS_E_CIDADE.md) para conhecer detalhes e ressalvas adicionais.
